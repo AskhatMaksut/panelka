@@ -226,7 +226,7 @@ function doing(){if(P.now){const a=actOf(P.now.a);if(a)return[a.pose||POSE[a.s]|
 const scenePlace=()=>doing()[1];
 let lastT=0,cp=['desk','home'],cpT=-1e9,day=dkey(Date.now());
 function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<66)return;T+=Math.min(.2,(t-lastT)/1000);lastT=t;if(t-cpT>=990||poseNow?.t!==frame.p||frame.n!==P.now){cp=doing();cpT=t;frame.p=poseNow?.t;frame.n=P.now;const pn=PLACES[cp[1]];if($('place').textContent!==pn)nowView();if(P.now&&$('timer'))$('timer').textContent=clock(Date.now()-P.now.t);if(day!==dkey(Date.now())){day=dkey(Date.now());back=0;if($('back').hidden)render()}}
- const k=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)/RW));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);scene(P,i=>P.items.includes(i),cp[0],new Date(),cp[1])}
+ const k=2*Math.max(1,Math.ceil(cv.clientWidth*(devicePixelRatio||1)/RW/2));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);scene(P,i=>P.items.includes(i),cp[0],new Date(),cp[1])}
 function show(){$('load').hidden=true;$('app').hidden=$('tabs').hidden=false;render()}
 // Кнопка «Назад» в приложении Android: true, если есть что закрыть
 window.goBack=()=>{if(!$('back').hidden){if($('shX').hidden)return false;close_();return true}if(P&&tab!=='do'){tab='do';render();scrollTo(0,0);return true}return false};
