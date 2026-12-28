@@ -8,11 +8,11 @@ const nf=n=>Math.round(n).toLocaleString('ru-RU'), cash=n=>`${n<0?'−':''}${nf(
 const short=n=>{const a=Math.abs(n),s=n<0?'−':'';return a>=1e6?s+(a/1e6).toFixed(1).replace('.0','').replace('.',',')+' млн':a>=1e5?s+Math.round(a/1e3)+' тыс.':s+nf(a)};
 const dur=m=>m>=60?`${Math.floor(m/60)} ч${m%60?` ${m%60} мин`:''}`:m+' мин';
 
-const SK={mind:['Ум','#7a4fd0'],tech:['Код и ML','#1f7fa8'],body:['Тело','#c2402c'],care:['Забота о себе','#2f8a6a'],home:['Быт','#9a6a1a'],soul:['Творчество','#b8407c'],people:['Люди','#4a68c8'],work:['Дело','#4a7a22']};
+const SK={mind:['Ум','#7a4fd0'],tech:['Учёба','#1f7fa8'],body:['Тело','#c2402c'],care:['Забота о себе','#2f8a6a'],home:['Быт','#9a6a1a'],soul:['Творчество','#b8407c'],people:['Люди','#4a68c8'],work:['Дело','#4a7a22']};
 // u: min — в минутах, h — в часах, one — просто факт
 const ACTS=[
  {id:'read',n:'Чтение',i:'book',s:'mind',u:'min',pose:'read',ask:'Что читаешь?'},
- {id:'ml',n:'Машинное обучение',i:'code',s:'tech',u:'min',pose:'desk',ask:'Какая тема?'},
+ {id:'study',n:'Учёба',i:'study',s:'tech',u:'min',pose:'desk',ask:'Что учишь?'},
  {id:'eat',n:'Еда',i:'food',s:'care',u:'one',opts:['Завтрак','Обед','Ужин','Перекус'],pose:'eat',ask:'Что на столе?'},
  {id:'sleep',n:'Сон',i:'sleep',s:'care',u:'h',pose:'sleep',ask:'Как спалось?'},
  {id:'gym',n:'Тренировка',i:'gym',s:'body',u:'min',pose:'gym',ask:'Что за тренировка?'},
@@ -21,12 +21,25 @@ const ACTS=[
  {id:'wash',n:'Душ',i:'wash',s:'care',u:'one',pose:'wash',ask:'Заметка'},
  {id:'clean',n:'Уборка',i:'clean',s:'home',u:'min',pose:'clean',ask:'Что в порядке?'},
  {id:'people',n:'Друзья и семья',i:'people',s:'people',u:'min',pose:'people',ask:'С кем?'},
- {id:'rest',n:'Отдых',i:'rest',s:'soul',u:'min',pose:'read',ask:'Чем занимаешься?'}];
+ {id:'rest',n:'Отдых',i:'rest',s:'soul',u:'min',pose:'read',ask:'Чем занимаешься?'},
+ // по умолчанию скрыты, человек отмечает нужное при входе
+ {id:'lang',n:'Языки',i:'people',s:'tech',u:'min',pose:'desk',ask:'Какой язык?'},
+ {id:'prog',n:'Программирование',i:'code',s:'tech',u:'min',pose:'desk',ask:'Что пишешь?'},
+ {id:'art',n:'Рисование',i:'art',s:'soul',u:'min',pose:'desk',ask:'Что рисуешь?'},
+ {id:'music',n:'Музыка',i:'music',s:'soul',u:'min',pose:'read',ask:'Что играешь?'},
+ {id:'cook',n:'Готовка',i:'food',s:'home',u:'min',pose:'clean',ask:'Что готовишь?'},
+ {id:'shop',n:'Покупки',i:'shop',s:'home',u:'min',pose:'walk',ask:'Что нужно было купить?'},
+ {id:'water',n:'Стакан воды',i:'water',s:'care',u:'one',pose:'eat',ask:'Заметка'},
+ {id:'calm',n:'Медитация',i:'heart',s:'care',u:'min',pose:'read',ask:'Заметка'},
+ {id:'kids',n:'Время с детьми',i:'heart',s:'people',u:'min',pose:'people',ask:'Чем занимались?'},
+ {id:'pet',n:'Забота о питомце',i:'paw',s:'home',u:'min',pose:'walk',ask:'Заметка'}];
+const EXTRA=['lang','prog','art','music','cook','shop','water','calm','kids','pet'];
+const OLD_ML={id:'ml',n:'Машинное обучение',i:'code',s:'tech',u:'min',pose:'desk',ask:'Какая тема?'};
 const POSE={mind:'read',tech:'desk',body:'gym',care:'wash',home:'clean',soul:'read',people:'people',work:'desk'};
 const SHOP={plant:['Растение',15],rug:['Ковёр',25],poster:['Плакат',30],garland:['Гирлянда',40],pc:['Большой монитор',60],bed:['Новое одеяло',70],guitar:['Гитара',90],fish:['Аквариум',120],tv:['Телевизор',160],cat:['Кот',200]};
 const ACH=[
  ['Первое подтверждённое дело',l=>[l.length,1]],['Три дня подряд',()=>[best(),3]],['Неделя подряд',()=>[best(),7]],['Месяц подряд',()=>[best(),30]],
- ['10 часов чтения',l=>[mins(l,'read')/60,10]],['20 часов машинного обучения',l=>[mins(l,'ml')/60,20]],['15 тренировок',l=>[l.filter(e=>e.a==='gym').length,15]],
+ ['10 часов чтения',l=>[mins(l,'read')/60,10]],['20 часов учёбы',l=>[l.filter(e=>e.s==='tech').reduce((s,e)=>s+(e.m||0),0)/60,20]],['15 тренировок',l=>[l.filter(e=>e.a==='gym').length,15]],
  ['Первый записанный доход',l=>[l.filter(e=>e.k==='in').length,1]],['Уровень 5',()=>[level(xpSum()),5]],['Уровень 10',()=>[level(xpSum()),10]]];
 
 // ---- Данные ----
@@ -43,26 +56,29 @@ const daySet=()=>new Set(deeds().map(e=>dkey(e.at)));
 function streak(){const s=daySet();let i=s.has(dkey(Date.now()))?0:1,n=0;while(s.has(dkey(daysAgo(i)))){i++;n++}return n}
 function best(){let b=0,n=0,prev=0;for(const k of[...daySet()].sort()){const t=new Date(k+'T12:00').getTime();n=prev&&Math.round((t-prev)/864e5)===1?n+1:1;prev=t;b=Math.max(b,n)}return b}
 
-const norm=p=>({v:1,name:'Игрок',look:{skin:0,hair:1,shirt:0,style:0},cur:'₽',start:0,goal:null,acts:[],hide:[],items:[],plans:[],...p});
+const norm=p=>{const r={name:'Игрок',look:{skin:0,hair:1,shirt:0,style:0},cur:'₽',start:0,goal:null,acts:[],hide:[],items:[],plans:[],...p};
+ if(r.v!==2){r.v=2;r.acts=[OLD_ML,...r.acts.filter(a=>a.id!=='ml')];r.hide=[...new Set([...r.hide,...EXTRA])]} // профиль первой версии: оставить машинное обучение
+ return r};
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({P,L,pend}))}catch(e){if(!dbp)toast('Браузер не даёт сохранить данные')}}
 function loadLocal(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.P){P=norm(d.P);L=d.L||{};pend=d.pend||{}}}catch(e){}}
 function put(id){pend[id]=1;saveLocal();flush()}
 let busy=false;
-async function flush(){if(!dbp||!live||busy)return;busy=true;try{for(let id;id=Object.keys(pend)[0];){const v=id==='profile'?P:L[id],was=JSON.stringify(v),d=dbp.doc(id);v?await d.set(JSON.parse(was)):await d.delete();if(JSON.stringify(id==='profile'?P:L[id])===was)delete pend[id];saveLocal()}}catch(e){if(!flush.told){flush.told=1;toast('Облако не отвечает, запись сохранена на этом устройстве')}setTimeout(flush,15000)}finally{busy=false}}
+async function flush(){if(!dbp||!live||busy)return;busy=true;try{for(let id;id=Object.keys(pend)[0];){const v=id==='profile'?P:L[id],was=JSON.stringify(v),d=dbp.doc(id);v?await d.set(JSON.parse(was)):await d.delete();if(JSON.stringify(id==='profile'?P:L[id])===was)delete pend[id];saveLocal()}}catch(e){if(['invalid_argument','not_granted','revoked','capability_disabled'].includes(e?.code)){dbp=null;live=false;pend={};saveLocal();return} // сюда нельзя писать: храним в браузере
+ if(!flush.told){flush.told=1;toast('Облако не отвечает, запись сохранена на этом устройстве')}setTimeout(flush,15000)}finally{busy=false}}
 async function cloud(){
  if(!window.claude?.use)return false;
  const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return false;
  const id=await user.id();if(!id)return false;const root='data/users/'+id;
  dbp={doc:x=>db.doc(root+'/'+x)};
  return new Promise(res=>db.collection(root).onSnapshot(s=>{
-  if(s.metadata?.fromCache)return;
+  if(!dbp||s.metadata?.fromCache)return;
   const n={};let sp=null;for(const d of s.docs){if(d.id==='profile')sp=JSON.parse(JSON.stringify(d.data()));else n[d.id]=JSON.parse(JSON.stringify(d.data()))}
   if(!live&&sp&&fresh)delete pend.profile; // профиль создан до ответа облака: главнее сохранённый
   if(!live&&!sp&&P)pend.profile=1;
   if(!live)for(const k in L)if(!n[k]&&!sp)pend[k]=1;
   for(const k in pend)if(k!=='profile'){if(L[k])n[k]=L[k];else delete n[k]}
   L=n;if(sp&&!pend.profile)P=norm(sp);live=true;saveLocal();if(P&&!$('app').hidden)render();flush();res(true)
- },()=>{if(!live)dbp=null;res(false)}))}
+ },()=>{dbp=null;live=false;res(false)}))}
 
 // ---- Подтверждение ----
 function toast(t){const d=document.createElement('div');d.textContent=t;$('toast').append(d);setTimeout(()=>d.remove(),3800)}
@@ -79,7 +95,7 @@ function close_(){$('back').hidden=true;$('app').inert=$('tabs').inert=false;if(
 $('shX').onclick=close_;$('back').onclick=e=>{if(e.target===$('back')&&!$('shX').hidden)close_()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('back').hidden&&!$('shX').hidden)close_()});
 const chips=(name,arr,sel)=>`<div class="chips" data-chips="${name}">${arr.map(([v,t,c,im])=>`<button type="button" data-v="${esc(v)}" aria-pressed="${String(v)===String(sel)}" ${c?`class="sw" style="--b:${c}" aria-label="${esc(t)}"`:im?`aria-label="${esc(t)}"`:''}>${im?`<img src="${im}" alt="">`:c?'':esc(t)}</button>`).join('')}</div>`;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-chips] button');if(!b)return;for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);b.parentNode.dispatchEvent(new CustomEvent('chip',{bubbles:true,detail:b.dataset.v}))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-chips] button');if(!b)return;if(b.parentNode.dataset.chips==='multi'){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');return}for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);b.parentNode.dispatchEvent(new CustomEvent('chip',{bubbles:true,detail:b.dataset.v}))});
 const val=(f,n)=>f.querySelector(`[data-chips="${n}"] [aria-pressed=true]`)?.dataset.v;
 const num=s=>{const v=parseFloat(String(s).replace(/[\s\u00a0]/g,'').replace(',','.'));return isFinite(v)?v:NaN};
 const when=()=>`<div class="lab"><span>Когда</span>${chips('day',[[0,'Сегодня'],[1,'Вчера'],[2,'Позавчера']],0)}</div>`;
@@ -107,7 +123,7 @@ function editActs(){const all=[...ACTS,...P.acts];const f=sheet('Какие де
 function lookChips(l){const N={skin:'Кожа',hair:'Волосы',shirt:'Одежда',style:'Причёска'},st=['Короткая','Каре','Длинная'];return Object.keys(N).map(k=>`<div class="lab"><span>${N[k]}</span>${chips(k,LOOK[k].map((c,i)=>[i,k==='style'?st[i]:`${N[k]} ${i+1}`,k==='style'?'':c]),l[k])}</div>`).join('')}
 const curChips=c=>`<div class="lab"><span>Валюта</span>${chips('cur',['₽','₸','$','€'].map(x=>[x,x]),c)}</div>`;
 const lookVal=f=>Object.fromEntries(['skin','hair','shirt','style'].map(k=>[k,+val(f,k)]));
-function start(){P=null;sheet('Новая игра: твоя жизнь',`<p>Делай дела в реальной жизни и подтверждай их здесь. Персонаж растёт вместе с тобой.</p><label for="fName">Как тебя зовут<input id="fName" maxlength="14" required></label>${lookChips({skin:0,hair:1,shirt:0,style:0})}${curChips('₽')}<label for="fM">Сколько у тебя сейчас денег<input id="fM" inputmode="decimal" placeholder="0"></label><div class="two"><label for="fG">На что копишь<input id="fG" maxlength="24" placeholder="Можно позже"></label><label for="fS">Сколько нужно<input id="fS" inputmode="decimal"></label></div><button class="btn cut" style="--c:#2f7d1f">Начать</button><button type="button" class="link" id="res">Восстановить из копии</button>`,f=>{const n=f.fName.value.trim();if(!n)return;const s=num(f.fS.value);P=norm({name:n,look:lookVal(f),cur:val(f,'cur'),start:Math.round(num(f.fM.value)||0),goal:f.fG.value.trim()&&s>0?{n:f.fG.value.trim(),sum:Math.round(s)}:null});fresh=!live;put('profile');close_();show()},true);$('res').onclick=()=>restore(true)}
+function start(){P=null;sheet('Новая игра: твоя жизнь',`<p>Делай дела в реальной жизни и подтверждай их здесь. Персонаж растёт вместе с тобой.</p><label for="fName">Как тебя зовут<input id="fName" maxlength="14" required></label>${lookChips({skin:0,hair:1,shirt:0,style:0})}<div class="lab"><span>Что есть в твоей жизни</span>${chips('multi',ACTS.map(a=>[a.id,a.n]))}<span class="note">Потом можно изменить и добавить свои дела.</span></div>${curChips('₽')}<label for="fM">Сколько у тебя сейчас денег (необязательно)<input id="fM" inputmode="decimal" placeholder="0"></label><div class="two"><label for="fG">На что копишь<input id="fG" maxlength="24" placeholder="Можно позже"></label><label for="fS">Сколько нужно<input id="fS" inputmode="decimal"></label></div><button class="btn cut" style="--c:#2f7d1f">Начать</button><button type="button" class="link" id="res">Восстановить из копии</button>`,f=>{const n=f.fName.value.trim();if(!n)return;const s=num(f.fS.value);P=norm({v:2,hide:[...f.querySelectorAll('[data-chips=multi] [aria-pressed=false]')].map(b=>b.dataset.v),name:n,look:lookVal(f),cur:val(f,'cur'),start:Math.round(num(f.fM.value)||0),goal:f.fG.value.trim()&&s>0?{n:f.fG.value.trim(),sum:Math.round(s)}:null});fresh=!live;put('profile');close_();show()},true);for(const b of $('shB').querySelectorAll('[data-chips=multi] button'))b.setAttribute('aria-pressed',!EXTRA.includes(b.dataset.v));$('res').onclick=()=>restore(true)}
 function settings(){const f=sheet('Персонаж и настройки',`<label for="fName">Имя<input id="fName" maxlength="14" value="${esc(P.name)}" required></label>${lookChips(P.look)}${curChips(P.cur)}<button class="btn cut" style="--c:#2f7d1f">Сохранить</button><p class="note">${live?'Записи хранятся в твоём личном облаке этой страницы и видны только тебе.':'Записи хранятся только в этом браузере. Время от времени делай копию.'}</p><div class="row"><button type="button" class="btn cut" id="cp">Скопировать копию</button><button type="button" class="btn cut" id="rs">Восстановить</button></div>`,f=>{P.name=f.fName.value.trim()||P.name;P.look=lookVal(f);P.cur=val(f,'cur');put('profile');close_();render()});
  $('cp').onclick=async()=>{const t=JSON.stringify({P,L});try{await navigator.clipboard.writeText(t);toast('Копия в буфере обмена. Вставь её в заметки')}catch(e){sheet('Копия данных',`<p>Выдели текст и сохрани его в заметках.</p><textarea id="fC" readonly></textarea>`);$('fC').value=t;$('fC').select()}};$('rs').onclick=()=>restore(false)}
 function restore(first){sheet('Восстановить из копии',`<label for="fC">Вставь сохранённый текст<textarea id="fC" required></textarea></label><p class="note">Записи из копии добавятся к тем, что уже есть.</p><button class="btn cut" style="--c:#2f7d1f">Восстановить</button>${first?'<button type="button" class="link" id="bk">Назад</button>':''}`,f=>{try{const d=JSON.parse(f.fC.value);if(!d.P||typeof d.P.name!=='string'||!d.L||typeof d.L!=='object')throw 0;P=norm(d.P);pend.profile=1;for(const[k,e]of Object.entries(d.L))if(/^e\w+$/.test(k)&&isFinite(e?.at)&&isFinite(e.xp||0)&&isFinite(e.money||0)&&isFinite(e.m||0)){L[k]=e;pend[k]=1}saveLocal();flush();close_();show();toast('Записи восстановлены')}catch(e){toast('Это не похоже на копию игры')}},first);if(first)$('bk').onclick=start}
@@ -163,6 +179,6 @@ function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<6
  const k=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)/RW));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);room(P,i=>P.items.includes(i),cp,new Date())}
 function show(){$('load').hidden=true;$('app').hidden=$('tabs').hidden=false;render()}
 addEventListener('storage',e=>{if(e.key===KEY&&P&&!dbp){loadLocal();render()}});
-async function boot(d){tab=TABS.some(t=>t[0]===d?.tab)?d.tab:'do';loadLocal();requestAnimationFrame(frame);if(P)show();const c=cloud().catch(()=>false);if(!P){await Promise.race([c,new Promise(r=>setTimeout(r,window.claude?.use?10000:0))]);if(P)show();else{$('load').hidden=true;start();c.then(()=>{if(P&&$('app').hidden){close_();show()}})}}}
+async function boot(d){tab=TABS.some(t=>t[0]===d?.tab)?d.tab:'do';loadLocal();requestAnimationFrame(frame);if(P)show();const c=cloud().catch(()=>false);if(!P){await Promise.race([c,new Promise(r=>setTimeout(r,window.claude?.use?6000:0))]);if(P)show();else{$('load').hidden=true;start();c.then(()=>{if(P&&$('app').hidden){close_();show()}})}}}
 window.claude?.hot?.snapshot?.(()=>({tab}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot({});
