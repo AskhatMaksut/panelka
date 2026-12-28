@@ -13,7 +13,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-/// Отдаёт странице файлы из приложения. Интернет не нужен.
+/// Отдаёт странице файлы из приложения. Интернет нужен только для топа.
 final class Files: NSObject, WKURLSchemeHandler {
     private let types = ["html": "text/html", "css": "text/css", "js": "text/javascript"]
 

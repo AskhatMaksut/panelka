@@ -1,7 +1,7 @@
 // Топ игроков: Firebase (анонимный вход + Firestore) через обычные запросы, без библиотек.
 // Оба значения не секретные: доступ ограничивают правила из firebase/firestore.rules.
-// Пока они пустые, вкладки «Топ» нет и приложение не обращается к сети.
-const FIREBASE={project:'',key:''};
+// Если их убрать, вкладка «Топ» исчезнет и приложение не будет обращаться к сети.
+const FIREBASE={project:'panelka-9fb41',key:'AIzaSyAzC84_NGZL6pTUkUJF_OhLO8AapqgruKQ'};
 const Net=(()=>{
  const K='my-life-net',c=FIREBASE,on=()=>!!(c.project&&c.key&&!window.claude);
  let s={};try{s=JSON.parse(localStorage.getItem(K))||{}}catch(e){}

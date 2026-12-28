@@ -12,7 +12,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** Показывает игру из файлов приложения. Интернет не нужен и не запрашивается. */
+/** Показывает игру из файлов приложения. Интернет нужен только для топа игроков. */
 public class MainActivity extends Activity {
     private WebView web;
 
