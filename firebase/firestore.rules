@@ -1,0 +1,28 @@
+rules_version = '2';
+// Топ «Моей жизни»: читать могут все, менять и удалять карточку может только её владелец.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['name', 'look', 'items', 'xp', 'week', 'str', 'act', 'pose', 'pl', 't0', 'at', 'tz', 'upd'])
+          && d.keys().hasAll(['name', 'look', 'xp', 'week', 'upd'])
+          && d.name is string && d.name.size() >= 2 && d.name.size() <= 14
+          && d.look is string && d.look.size() <= 20
+          && d.items is string && d.items.size() <= 120
+          && d.act is string && d.act.size() <= 24
+          && d.pose is string && d.pose.size() <= 10
+          && d.pl is string && d.pl.size() <= 10
+          && d.xp is int && d.xp >= 0 && d.xp <= 3000000
+          && d.week is int && d.week >= 0 && d.week < 10000000000
+          && d.week % 1000000 <= 20000
+          && d.str is int && d.str >= 0 && d.str <= 5000
+          && d.t0 is int && d.at is int && d.tz is int
+          && d.upd is timestamp && d.upd == request.time;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 100;
+      allow create, update: if request.auth != null && request.auth.uid == id && ok(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == id;
+    }
+  }
+}

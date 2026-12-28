@@ -1,0 +1,24 @@
+// Топ игроков: Firebase (анонимный вход + Firestore) через обычные запросы, без библиотек.
+// Оба значения не секретные: доступ ограничивают правила из firebase/firestore.rules.
+// Пока они пустые, вкладки «Топ» нет и приложение не обращается к сети.
+const FIREBASE={project:'',key:''};
+const Net=(()=>{
+ const K='my-life-net',c=FIREBASE,on=()=>!!(c.project&&c.key&&!window.claude);
+ let s={};try{s=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+ const save=()=>{try{localStorage.setItem(K,JSON.stringify(s))}catch(e){}};
+ const db=()=>`projects/${c.project}/databases/(default)/documents`,FS='https://firestore.googleapis.com/v1/';
+ async function req(url,o={}){const a=new AbortController(),t=setTimeout(()=>a.abort(),12000);try{const r=await fetch(url,{...o,signal:a.signal}),j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error?.message||r.status);e.status=r.status;throw e}return j}finally{clearTimeout(t)}}
+ const post=(u,b,h={})=>req(u,{method:'POST',headers:{'content-type':'application/json',...h},body:JSON.stringify(b)});
+ let tok='',exp=0,auth=null;
+ // Один вход на устройство: повторный запуск узнаёт того же игрока
+ const token=()=>tok&&Date.now()<exp?Promise.resolve(tok):auth||=(async()=>{try{
+  if(s.refresh)try{const r=await req(`https://securetoken.googleapis.com/v1/token?key=${c.key}`,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:`grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refresh)}`});tok=r.id_token;s.refresh=r.refresh_token;s.id=r.user_id;exp=Date.now()+(r.expires_in-120)*1000;save();return tok}catch(e){if(e.status!==400)throw e}
+  const r=await post(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${c.key}`,{returnSecureToken:true});tok=r.idToken;s.refresh=r.refreshToken;s.id=r.localId;exp=Date.now()+(r.expiresIn-120)*1000;save();return tok}finally{auth=null}})();
+ const enc=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='number'?{integerValue:String(Math.round(v))}:{stringValue:String(v)}]));
+ const dec=d=>{const o={id:d.name.split('/').pop()};for(const[k,v]of Object.entries(d.fields||{}))o[k]='integerValue'in v?+v.integerValue:'timestampValue'in v?Date.parse(v.timestampValue):v.stringValue;return o};
+ const me=()=>s.id||null;
+ return{on,me,state:s,save,
+  async publish(o){const t=await token();await post(`${FS}${db()}:commit`,{writes:[{update:{name:`${db()}/players/${s.id}`,fields:enc(o)},updateTransforms:[{fieldPath:'upd',setToServerValue:'REQUEST_TIME'}]}]},{authorization:'Bearer '+t})},
+  async remove(){if(!s.id)return;const t=await token();await post(`${FS}${db()}:commit`,{writes:[{delete:`${db()}/players/${s.id}`}]},{authorization:'Bearer '+t})},
+  async top(field,min){const r=await post(`${FS}${db()}:runQuery?key=${c.key}`,{structuredQuery:{from:[{collectionId:'players'}],where:{fieldFilter:{field:{fieldPath:field},op:'GREATER_THAN_OR_EQUAL',value:{integerValue:String(min)}}},orderBy:[{field:{fieldPath:field},direction:'DESCENDING'}],limit:50}});return r.filter(x=>x.document).map(x=>dec(x.document))},
+  async get(id){return dec(await req(`${FS}${db()}/players/${encodeURIComponent(id)}?key=${c.key}`))}}})();

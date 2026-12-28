@@ -75,8 +75,8 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
         guard CommandLine.arguments.contains("-probe") else { return }
         let js = """
         (()=>{if(P)return 'FOUND '+P.name+' '+log().length+' '+$('app').hidden;
-        $('shB').fName.value='Test';$('shB').querySelector('.btn').click();
-        document.querySelector('[data-act=read]').click();$('shB').querySelector('.btn').click();
+        document.querySelector('[data-sex=f]').click();$('shB').fName.value='Test';$('shB').querySelector('.btn').click();
+        document.querySelector('[data-act=read]').click();$('ok').click();
         return 'CREATED '+P.name+' '+log().length})()
         """
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
