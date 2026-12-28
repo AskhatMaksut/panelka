@@ -3,62 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Панелька</title>
-<meta name="claude:search" content="Панелька is a Russian-language pixel-art life simulator game in the browser. The player rents a small room in a panel apartment block, walks along the street, works, studies, cooks, makes friends, adopts a cat and pays rent through four seasons. Also: indie game, slice of life, cosy Sims-like, симулятор жизни, инди-игра.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23e9d3b4' d='M1 0h6v8H1z'/%3E%3Cpath fill='%232f7f86' d='M2 1h1v1H2zM5 1h1v1H5zM2 3h1v1H2zM5 5h1v1H5z'/%3E%3Cpath fill='%23ff5a47' d='M5 3h1v1H5zM3 6h2v2H3z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Press+Start+2P&display=swap">
+<title>Моя жизнь: игра</title>
+<meta name="claude:search" content="A Russian-language life tracker that looks like a pixel-art indie game. The person confirms things done in real life, such as reading, studying, eating, training or earning money, and a pixel character gains levels, skills and items for the room. Tracks money, a savings goal, plans, streaks and a journal. Also: gamified habit tracker, life RPG, Habitica-like, трекер привычек.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ffd680' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23d93a2b' d='M1 2h2v1h2V2h2v2H6v1H5v1H3V5H2V4H1z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Handjet:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="game">
-  <canvas id="cv" aria-label="Игровой мир"></canvas>
-
-  <header id="hud" hidden>
-    <div id="needs"></div>
-    <div id="clock"><b id="time"></b><span id="date"></span><b id="money"></b></div>
-    <nav>
-      <button id="bPhone" type="button">Телефон</button>
-      <button id="bSound" type="button" aria-pressed="true">Звук: вкл</button>
-    </nav>
-  </header>
-
-  <button id="tag" type="button" hidden></button>
-  <div id="toasts" role="status"></div>
-
-  <section id="title">
-    <h1>Панелька</h1>
-    <p>Комната на втором этаже, четыре тысячи в кармане и целый год впереди.</p>
-    <div id="menu">
-      <button id="bCont" type="button" class="main" hidden>Продолжить</button>
-      <button id="bNew" type="button" class="main">Новая жизнь</button>
-      <button id="bHelp" type="button">Как играть</button>
-    </div>
-    <form id="make" hidden>
-      <label for="pname">Имя</label>
-      <input id="pname" maxlength="14" autocomplete="off" placeholder="Саша">
-      <div id="looks"></div>
-      <div class="row"><button class="main" type="submit">Въехать</button><button id="bRand" type="button">Случайно</button><button id="bBack" type="button">Назад</button></div>
-      <p id="warn" hidden>Сохранённая жизнь будет заменена новой.</p>
-    </form>
-  </section>
-
-  <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" hidden>
-    <div class="top"><h2 id="shT"></h2><button id="shX" type="button">Закрыть</button></div>
-    <div id="shB"></div>
-    <div id="shO"></div>
-  </section>
-
-  <section id="mini" role="dialog" aria-modal="true" aria-labelledby="miT" hidden>
-    <h2 id="miT"></h2>
-    <p>Останови бегунок в красной зоне. Три попытки.</p>
-    <div id="bar"><i id="zone"></i><i id="run"></i></div>
-    <div id="hits"></div>
-    <div class="row"><button id="miHit" class="main" type="button">Жми</button><button id="miSkip" type="button">Вполсилы, без игры</button></div>
-  </section>
-  <div id="fade"><span id="fadeT"></span></div>
+<p id="load">Загружаю твою жизнь…</p>
+<main id="app" hidden>
+  <div id="left">
+    <header>
+      <button id="who" class="card" type="button" aria-label="Персонаж и настройки"><canvas id="face"></canvas><span><b id="name"></b><i class="bar"><i id="xpBar"></i><em id="lvl"></em></i></span></button>
+      <button id="goal" class="card" type="button"><b id="gName"></b><span id="gSum"></span><i class="bar g"><i id="gBar"></i></i></button>
+      <div class="card stat"><img id="i1" alt="Деньги"><b id="cash"></b></div>
+      <div class="card stat"><img id="i2" alt="Звёзды"><b id="stars"></b></div>
+      <div class="card stat"><b id="date"></b></div>
+    </header>
+    <section id="room"><canvas id="cv" role="img" aria-label="Комната персонажа"></canvas><div id="mood"></div><div id="fly" aria-hidden="true"></div></section>
+  </div>
+  <section id="view"></section>
 </main>
-<script src="data.js"></script>
-<script src="draw.js"></script>
-<script src="game.js"></script>
+<nav id="tabs" hidden></nav>
+<div id="back" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="top"><h2 id="shT"></h2><button id="shX" type="button">Закрыть</button></div><form id="shB"></form></section></div>
+<div id="toast" role="status"></div>
+<script src="sprites.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
