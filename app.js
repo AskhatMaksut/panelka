@@ -85,7 +85,7 @@ function toast(t){const d=document.createElement('div');d.textContent=t;$('toast
 function record(e,pose){
  const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);if(pose)poseNow={p:pose,t:Date.now()};
  const f=$('fly');f.innerHTML=`<b>+${e.xp} опыта</b>`+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
- close_();render();scrollTo({top:0,behavior:calm?'auto':'smooth'});const l1=level(xpSum());if(l1>l0)toast(`Новый уровень: ${l1}!`)}
+ close_();render();scrollTo({top:0,behavior:calm?'auto':'smooth'});const l1=level(xpSum());Sound.play(e.money>0?'coin':e.money<0?'spend':'done');if(l1>l0){toast(`Новый уровень: ${l1}!`);Sound.play('level',.45)}}
 const xpOf=(a,n)=>a.u==='one'?6:a.u==='h'?Math.round(clamp(n,0,9)*2.5):Math.max(1,Math.round(clamp(n,0,300)/2));
 
 // ---- Окна ----
@@ -153,14 +153,16 @@ const VIEW={
 const GO={newAct,editActs,balance,inc:()=>moneySheet('in'),exp:()=>moneySheet('out'),more:()=>{shown+=50;render()}};
 $('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.act)confirmAct(d.act);else if(d.go)GO[d.go]();
- else if(d.del){const x=L[d.del];if(b.dataset.sure){delete L[d.del];put(d.del);poseNow=null;render();toast('Запись удалена')}else if(x){b.dataset.sure=1;b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Удалить'}},3000)}}
+ else if(d.del){const x=L[d.del];if(b.dataset.sure){delete L[d.del];put(d.del);poseNow=null;render();Sound.play('del');toast('Запись удалена')}else if(x){b.dataset.sure=1;b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Удалить'}},3000)}}
  else if(d.plan){const p=P.plans.find(p=>p.id===d.plan);if(p){P.plans=P.plans.filter(x=>x!==p);put('profile');record({a:'plan',t:p.t,i:'check',s:'work',xp:10,note:'По плану'})}}
  else if(d.pdel){P.plans=P.plans.filter(p=>p.id!==d.pdel);put('profile');render()}
- else if(d.buy&&!P.items.includes(d.buy)&&starSum()>=SHOP[d.buy][1]){P.items.push(d.buy);put('profile');render();toast(SHOP[d.buy][0]+': теперь в комнате')}};
+ else if(d.buy&&!P.items.includes(d.buy)&&starSum()>=SHOP[d.buy][1]){P.items.push(d.buy);put('profile');render();Sound.play('buy');toast(SHOP[d.buy][0]+': теперь в комнате')}};
 $('view').addEventListener('submit',e=>{e.preventDefault();const t=$('pt').value.trim();if(!t)return;P.plans.push({id:uid(),t});$('pt').value='';put('profile');render();$('pt').focus()});
+const sndUi=()=>{for(const b of $('snd').children){const k=b.dataset.k,n=k==='music'?'Музыка':'Звуки';b.setAttribute('aria-pressed',Sound.on[k]);b.setAttribute('aria-label',n);b.title=`${n}: ${Sound.on[k]?'включено':'выключено'}`;b.innerHTML=`<img src="${ico(k==='music'?'music':'sound')}" alt="">`}};sndUi();
+$('snd').onclick=e=>{const b=e.target.closest('button');if(b){Sound.toggle(b.dataset.k);sndUi()}};
 $('who').onclick=settings;$('goal').onclick=goalSheet;
 $('tabs').innerHTML=TABS.map(([k,n,i,c])=>`<button type="button" data-t="${k}" style="--c:${c}"><img src="${ico(i)}" alt="">${n}</button>`).join('');
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;shown=30;render();if(innerWidth<900)$('view').scrollIntoView({block:'start'});else scrollTo(0,0)}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;shown=30;Sound.play('tap');render();if(innerWidth<900)$('view').scrollIntoView({block:'start'});else scrollTo(0,0)}};
 
 function render(){
  const x=xpSum(),l=level(x),a=xpFor(l),b=xpFor(l+1),m=money();
