@@ -1,5 +1,5 @@
 // Работа без интернета: сначала сеть, при её отсутствии сохранённая копия.
-const C='my-life', FILES=['./','index.html','fonts.css','style.css','sprites.js','sound.js','app.js','manifest.webmanifest','icons/180.png','icons/192.png'];
+const C='my-life', FILES=['./','index.html','fonts.css','style.css','sprites.js','scenes.js','sound.js','app.js','manifest.webmanifest','icons/180.png','icons/192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

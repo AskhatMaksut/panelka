@@ -31,6 +31,10 @@ const LOOK={skin:['#f3c9a5','#dfa678','#a86d45','#6e4430'],hair:['#33232b','#7a4
 const lookOf=l=>({skin:LOOK.skin[l.skin],hair:LOOK.hair[l.hair],shirt:LOOK.shirt[l.shirt],style:l.style});
 
 const ICO={
+pill:'0000001110/0000011111/0000110011/0001100011/0011110110/0111111100/1111111000/1111110000/0111100000/0000000000',
+doc:'0001111000/0001111000/0001111000/1111111111/1111111111/1111111111/1111111111/0001111000/0001111000/0001111000',
+pin:'0011111100/0111111110/1111001111/1110000111/1111001111/0111111110/0011111100/0001111000/0000110000/0000000000',
+play:'0110000000/0111100000/0111111000/0111111110/0111111110/0111111000/0111100000/0110000000/0000000000/0000000000',
 sound:'0000100000/0001100010/0011101001/1111100101/1111100101/1111100101/1111100101/0011101001/0001100010/0000100000',
 study:'0000110000/0011111100/1111111111/0111111110/0001111001/0010110101/0011001101/0011111101/0001111001/0000000000',
 paw:'0010000100/0110110110/0110110110/1000110001/1101111011/0011111100/0111111110/0111111110/0011001100/0000000000',
@@ -81,6 +85,7 @@ function room(p,has,pose,now){
  if(has('fish')){R(90,14,24,12,'#a9dbe6');R(90,14,24,1,'#fff');R(90,24,24,2,'#d9a441');const f=calm?4:Math.abs((T*4)%28-14);R(93+f,18,4,3,'#e8743b');R(92+f,19,1,1,'#e8743b')}
  // кровать
  R(132,66,4,32,'#c3cbd2');R(192,74,4,24,'#c3cbd2');R(134,84,60,9,'#e6e8ea');R(134,93,60,2,'#8d99a6');R(137,79,14,6,'#fff');R(150,80,43,11,has('bed')?'#d93a2b':'#54407a');R(150,80,43,2,has('bed')?'#ff8a70':'#8a70b5');if(has('bed'))for(let i=0;i<7;i++)R(153+i*6,85,3,3,'#ffd27a');
+ if(pose==='sick'){lying(lookOf(p.look),137,79,true,has('bed')?'#d93a2b':'#54407a');R(118,84,12,2,'#7c4326');R(123,86,2,12,'#7c4326');R(121,78,6,6,'#fff');steam(121,74)}
  if(sleep){const l=lookOf(p.look);R(139,73,9,8,l.skin);R(137,72,11,3,l.hair);R(137,72,3,8,l.hair);R(144,77,3,1,'#2d1b36');R(149,77,40,6,has('bed')?'#d93a2b':'#54407a');for(let i=0;i<3;i++){const y=66-i*8-(calm?0:(T*3)%6),x=150+i*6;R(x,y,4,1,'#fff');R(x+2,y+1,1,1,'#fff');R(x+1,y+2,1,1,'#fff');R(x,y+3,4,1,'#fff')}}
  // стол
  R(8,76,64,4,'#fff1dc');R(10,80,3,18,'#c9b79e');R(67,80,3,18,'#c9b79e');R(52,80,15,14,'#d9c7ad');R(58,86,3,1,'#7c4326');
@@ -93,13 +98,15 @@ function room(p,has,pose,now){
  const L=lookOf(p.look),walk=calm?0:T;
  // кресло и персонаж
  const chair=()=>{R(18,72,4,20,'#2d1b36');R(18,88,17,4,'#2d1b36');R(26,92,3,6,'#4a3a55');R(20,98,15,2,'#4a3a55')};
- if(pose==='desk'||pose==='eat'){GY=97;person(28,L,1,0,1);GY=0;chair();if(pose==='eat'){R(36,73,13,3,'#fff');R(38,70,9,3,'#e8743b');if(!calm)for(let i=0;i<3;i++)R(39+i*3,66-(T*4+i*2)%5,1,2,'#fff')}else R(31,82,9,3,L.skin)}
+ if(pose==='desk'||pose==='eat'){GY=97;person(28,L,1,0,1);GY=0;chair();if(pose==='eat'){R(36,73,13,3,'#fff');R(38,70,9,3,'#e8743b');if(!calm)for(let i=0;i<3;i++)R(39+i*3,66-(T*4+i*2)%5,1,2,'#fff')}else{const b=calm?0:Math.floor(T*6)%2;R(31,81-b,10,2,L.skin);R(31,82+b,9,2,L.skin)}if(pose==='eat')fork(L,31,83,calm?0:Math.floor(T*1.5)%2)}
  else{chair();
-  if(pose==='read'){GY=100;person(166,L,-1,0,1);GY=0;R(148,86,9,7,'#d93a2b');R(149,87,8,5,'#fff1dc');R(153,87,1,5,'#a88a70')}
+  if(pose==='rest'||pose==='music'){GY=100;person(166,L,-1,0,1);GY=0;if(pose==='music')guitar(154,88,calm?0:Math.floor(T*4)%2);else{R(149,87,9,4,'#e6e8ea');R(150+(calm?0:Math.floor(T*5)%2*4),88,2,1,'#d93a2b');R(158,86,3,3,L.skin)}}
+  else if(pose==='cook'||pose==='pet'||pose==='stand'){acting(pose,L,'home',p)}
+  else if(pose==='read'){GY=100;person(166,L,-1,0,1);GY=0;R(148,86,9,7,'#d93a2b');R(149,87,8,5,'#fff1dc');R(153,87,1,5,'#a88a70')}
   else if(pose==='gym'){const up=calm?0:Math.floor(T*2)%2*9;GY=112;person(104,L,1);GY=0;for(const x of[90,113]){R(x,91-up,8,2,'#2d1b36');R(x-1,89-up,3,6,'#2d1b36');R(x+6,89-up,3,6,'#2d1b36')}}
   else if(pose==='walk'){const c=calm?60:(T*18)%300,x=c<150?25+c:325-c;GY=115;person(x,L,c<150?1:-1,walk);GY=0}
   else if(pose==='clean'){GY=112;person(104,L,1);GY=0;const s=calm?0:Math.round(Math.sin(T*4)*4);R(114+s/2,84,2,24,'#d9a441');R(111+s,107,9,5,'#e8743b')}
-  else if(pose!=='sleep'){GY=112;person(104,L,1);GY=0;if(pose==='people'){R(112,62,30,13,'#fff');R(114,75,4,3,'#fff');for(let i=0;i<3;i++)R(118+i*7,67,3,3,'#2d1b36')}if(pose==='wash'){for(let i=0;i<7;i++){const y=(hash(i)*30+(calm?0:T*-9))%30;R(94+hash(i,2)*22,100+y,3,3,'#d8f0f8')}}}}
+  else if(pose!=='sleep'&&pose!=='sick'){GY=112;person(104,L,1);GY=0;if(pose==='people'){R(112,62,30,13,'#fff');R(114,75,4,3,'#fff');for(let i=0;i<3;i++)R(118+i*7,67,3,3,'#2d1b36')}if(pose==='wash'){for(let i=0;i<7;i++){const y=(hash(i)*30+(calm?0:T*-9))%30;R(94+hash(i,2)*22,100+y,3,3,'#d8f0f8')}}}}
  if(xmas){R(186,110,5,8,'#5a3a30');[[8,22],[7,17],[5,11]].forEach(([k,w],i)=>{for(let j=0;j<11;j++){const a=Math.round(w/2*(j+3)/13);R(188-a,99-i*9+j,a*2,1,i%2?'#33733c':'#3f8a4a')}});[[180,106],[194,107],[186,99],[191,92],[184,94]].forEach((a,i)=>R(a[0],a[1],2,2,['#d93a2b','#f2d33d','#5a86ff'][i%3]));R(187,77,3,4,'#f2d33d');R(168,109,11,9,'#5a86ff');R(173,109,2,9,'#f2d33d')}
  if(has('cat')){GY=120;const c=calm?20:(T*9)%180;cat(c<90?40+c:220-c,c<90?1:-1,!calm);GY=0}
  if(night||sleep){g.fillStyle=`rgba(28,20,70,${sleep?.45:.2})`;g.fillRect(0,0,RW,RH);if(!sleep){R(mx,my,has('pc')?22:12,has('pc')?12:8,'rgba(120,220,200,.25)')}}

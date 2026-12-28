@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Моя жизнь">
 <meta name="theme-color" content="#ffd680">
 <!-- pwa:end -->
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <p id="load">Загружаю твою жизнь…</p>
@@ -28,16 +28,18 @@
       <div class="card stat"><img id="i2" alt="Звёзды"><b id="stars"></b></div>
       <div class="card stat"><b id="date"></b></div>
     </header>
-    <section id="room"><canvas id="cv" role="img" aria-label="Комната персонажа"></canvas><div id="snd"><button type="button" data-k="music"></button><button type="button" data-k="fx"></button></div><div id="mood"></div><div id="fly" aria-hidden="true"></div></section>
+    <section id="room"><canvas id="cv" role="img" aria-label="Комната персонажа"></canvas><button id="place" type="button" aria-label="Сменить место"></button><div id="snd"><button type="button" data-k="music"></button><button type="button" data-k="fx"></button></div><div id="mood"></div><div id="fly" aria-hidden="true"></div></section>
+    <section id="now" aria-label="Сейчас"></section>
   </div>
   <section id="view"></section>
 </main>
 <nav id="tabs" hidden></nav>
 <div id="back" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="top"><h2 id="shT"></h2><button id="shX" type="button">Закрыть</button></div><form id="shB"></form></section></div>
 <div id="toast" role="status"></div>
-<script src="sprites.js?v=5"></script>
-<script src="sound.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="sprites.js?v=6"></script>
+<script src="scenes.js?v=6"></script>
+<script src="sound.js?v=6"></script>
+<script src="app.js?v=6"></script>
 <!-- pwa:start -->
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 <!-- pwa:end -->

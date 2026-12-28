@@ -16,25 +16,28 @@ const ACTS=[
  {id:'eat',n:'Еда',i:'food',s:'care',u:'one',opts:['Завтрак','Обед','Ужин','Перекус'],pose:'eat',ask:'Что на столе?'},
  {id:'sleep',n:'Сон',i:'sleep',s:'care',u:'h',pose:'sleep',ask:'Как спалось?'},
  {id:'gym',n:'Тренировка',i:'gym',s:'body',u:'min',pose:'gym',ask:'Что за тренировка?'},
- {id:'walk',n:'Прогулка',i:'walk',s:'body',u:'min',pose:'walk',ask:'Где?'},
+ {id:'walk',n:'Прогулка',i:'walk',s:'body',u:'min',pose:'walk',ask:'С кем или какой маршрут?'},
  {id:'work',n:'Работа',i:'work',s:'work',u:'min',pose:'desk',ask:'Что сделано?'},
  {id:'wash',n:'Душ',i:'wash',s:'care',u:'one',pose:'wash',ask:'Заметка'},
  {id:'clean',n:'Уборка',i:'clean',s:'home',u:'min',pose:'clean',ask:'Что в порядке?'},
  {id:'people',n:'Друзья и семья',i:'people',s:'people',u:'min',pose:'people',ask:'С кем?'},
- {id:'rest',n:'Отдых',i:'rest',s:'soul',u:'min',pose:'read',ask:'Чем занимаешься?'},
+ {id:'rest',n:'Отдых',i:'rest',s:'soul',u:'min',pose:'rest',ask:'Чем занимаешься?'},
+ {id:'doc',n:'Врач',i:'doc',s:'care',u:'min',pose:'stand',ask:'К какому врачу?'},
+ {id:'pill',n:'Лекарства',i:'pill',s:'care',u:'one',pose:'stand',ask:'Заметка'},
  // по умолчанию скрыты, человек отмечает нужное при входе
  {id:'lang',n:'Языки',i:'people',s:'tech',u:'min',pose:'desk',ask:'Какой язык?'},
  {id:'prog',n:'Программирование',i:'code',s:'tech',u:'min',pose:'desk',ask:'Что пишешь?'},
  {id:'art',n:'Рисование',i:'art',s:'soul',u:'min',pose:'desk',ask:'Что рисуешь?'},
- {id:'music',n:'Музыка',i:'music',s:'soul',u:'min',pose:'read',ask:'Что играешь?'},
- {id:'cook',n:'Готовка',i:'food',s:'home',u:'min',pose:'clean',ask:'Что готовишь?'},
- {id:'shop',n:'Покупки',i:'shop',s:'home',u:'min',pose:'walk',ask:'Что нужно было купить?'},
+ {id:'music',n:'Музыка',i:'music',s:'soul',u:'min',pose:'music',ask:'Что играешь?'},
+ {id:'cook',n:'Готовка',i:'food',s:'home',u:'min',pose:'cook',ask:'Что готовишь?'},
+ {id:'shop',n:'Покупки',i:'shop',s:'home',u:'min',pose:'stand',ask:'Что нужно было купить?'},
  {id:'water',n:'Стакан воды',i:'water',s:'care',u:'one',pose:'eat',ask:'Заметка'},
- {id:'calm',n:'Медитация',i:'heart',s:'care',u:'min',pose:'read',ask:'Заметка'},
+ {id:'calm',n:'Медитация',i:'heart',s:'care',u:'min',pose:'rest',ask:'Заметка'},
  {id:'kids',n:'Время с детьми',i:'heart',s:'people',u:'min',pose:'people',ask:'Чем занимались?'},
- {id:'pet',n:'Забота о питомце',i:'paw',s:'home',u:'min',pose:'walk',ask:'Заметка'}];
+ {id:'pet',n:'Забота о питомце',i:'paw',s:'home',u:'min',pose:'pet',ask:'Заметка'}];
 const EXTRA=['lang','prog','art','music','cook','shop','water','calm','kids','pet'];
 const OLD_ML={id:'ml',n:'Машинное обучение',i:'code',s:'tech',u:'min',pose:'desk',ask:'Какая тема?'};
+const WHERE={walk:'park',pet:'park',gym:'gym',work:'office',doc:'clinic',shop:'shop',people:'cafe'};
 const POSE={mind:'read',tech:'desk',body:'gym',care:'wash',home:'clean',soul:'read',people:'people',work:'desk'};
 const SHOP={plant:['Растение',15],rug:['Ковёр',25],poster:['Плакат',30],garland:['Гирлянда',40],pc:['Большой монитор',60],bed:['Новое одеяло',70],guitar:['Гитара',90],fish:['Аквариум',120],tv:['Телевизор',160],cat:['Кот',200]};
 const ACH=[
@@ -45,21 +48,24 @@ const ACH=[
 // ---- Данные ----
 let P=null, L={}, pend={}, tab='do', poseNow=null, dbp=null, live=false, fresh=false;
 const log=()=>Object.values(L).sort((a,b)=>b.at-a.at);
-const deeds=()=>log().filter(e=>e.k!=='fix');
+const real=e=>e.k!=='fix'&&e.k!=='sick', deeds=()=>log().filter(real);
 const xpSum=()=>log().reduce((a,e)=>a+(e.xp||0),0);
 const xpFor=l=>50*l*(l-1), level=x=>Math.floor((1+Math.sqrt(1+x/12.5))/2);
 const money=()=>(P.start||0)+log().reduce((a,e)=>a+(e.money||0),0);
 const starSum=()=>Math.max(0,Math.floor(xpSum()/5)-P.items.reduce((a,k)=>a+(SHOP[k]?.[1]||0),0));
 const mins=(l,a)=>l.filter(e=>e.a===a).reduce((s,e)=>s+(e.m||0),0);
-const acts=()=>[...ACTS,...P.acts].filter(a=>!P.hide.includes(a.id));
+const allActs=()=>[...ACTS,...P.acts], actOf=id=>allActs().find(a=>a.id===id);
+const acts=()=>allActs().filter(a=>!P.hide.includes(a.id));
 const daySet=()=>new Set(deeds().map(e=>dkey(e.at)));
-function streak(){const s=daySet();let i=s.has(dkey(Date.now()))?0:1,n=0;while(s.has(dkey(daysAgo(i)))){i++;n++}return n}
-function best(){let b=0,n=0,prev=0;for(const k of[...daySet()].sort()){const t=new Date(k+'T12:00').getTime();n=prev&&Math.round((t-prev)/864e5)===1?n+1:1;prev=t;b=Math.max(b,n)}return b}
+// Дни болезни не прерывают серию, но и не увеличивают её
+function sickSet(){const s=new Set(),R=Object.values(L).filter(e=>e.k==='sick').map(e=>[e.from,e.at]);if(P.sick)R.push([P.sick,Date.now()]);for(const[f,t]of R){const d=new Date(f);d.setHours(12,0,0,0);for(let i=0;i<400&&dkey(d)<=dkey(t);i++){s.add(dkey(d));d.setDate(d.getDate()+1)}}return s}
+function streak(){const s=daySet(),k=sickSet();let i=s.has(dkey(Date.now()))?0:1,n=0;for(;;i++){const d=dkey(daysAgo(i));if(s.has(d))n++;else if(!k.has(d))return n}}
+function best(){const s=daySet(),k=sickSet(),f=[...s].sort()[0];if(!f)return 0;let b=0,n=0;for(let i=Math.min(4000,daysTo(f));i>=0;i--){const d=dkey(daysAgo(i));if(s.has(d))b=Math.max(b,++n);else if(!k.has(d))n=0}return b}
 
 // Большие цели: сделанное считается по журналу, поэтому удаление записи возвращает дело в цель
 const aimDone=a=>Object.values(L).filter(e=>e.aim===a.id).length, aimLeft=a=>Math.max(0,a.total-aimDone(a));
 const deedsWord=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'дело':a>1&&a<5&&(b<12||b>14)?'дела':'дел'};
-const norm=p=>{const r={name:'Игрок',look:{skin:0,hair:1,shirt:0,style:0},cur:'₽',start:0,goal:null,acts:[],hide:[],items:[],plans:[],aims:[],...p};
+const norm=p=>{const r={name:'Игрок',look:{skin:0,hair:1,shirt:0,style:0},cur:'₽',start:0,goal:null,acts:[],hide:[],items:[],plans:[],aims:[],now:null,sick:0,at:null,...p};
  if(r.v!==2){r.v=2;r.acts=[OLD_ML,...r.acts.filter(a=>a.id!=='ml')];r.hide=[...new Set([...r.hide,...EXTRA])]} // профиль первой версии: оставить машинное обучение
  return r};
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({P,L,pend}))}catch(e){if(!dbp)toast('Браузер не даёт сохранить данные')}}
@@ -85,8 +91,8 @@ async function cloud(){
 
 // ---- Подтверждение ----
 function toast(t){const d=document.createElement('div');d.textContent=t;$('toast').append(d);setTimeout(()=>d.remove(),3800)}
-function record(e,pose){
- const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);if(pose)poseNow={p:pose,t:Date.now()};
+function record(e,pose,pl){
+ const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);if(pose)poseNow={p:pose,t:Date.now(),pl:pl||'home'};
  const f=$('fly');f.innerHTML=`<b>+${e.xp} опыта</b>`+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
  back=0;close_();render();scrollTo({top:0,behavior:calm?'auto':'smooth'});const l1=level(xpSum());Sound.play(e.money>0?'coin':e.money<0?'spend':'done');if(l1>l0){toast(`Новый уровень: ${l1}!`);Sound.play('level',.45)}}
 const xpOf=(a,n)=>a.u==='one'?6:a.u==='h'?Math.round(clamp(n,0,9)*2.5):Math.max(1,Math.round(clamp(n,0,300)/2));
@@ -104,14 +110,30 @@ const num=s=>{const v=parseFloat(String(s).replace(/[\s\u00a0]/g,'').replace(','
 const when=()=>`<div class="lab"><span>Когда</span>${chips('day',[[0,'Сегодня'],[1,'Вчера'],[2,'Позавчера']],0)}</div>`;
 const at=f=>{const n=+val(f,'day');return n?daysAgo(n):Date.now()};
 
-function confirmAct(id){const a=acts().find(x=>x.id===id);if(!a)return;const last=log().find(e=>e.a===id),h=new Date().getHours();
- const def=a.u==='h'?last?.m/60||8:last?.m||30,opt=a.opts?.[h<11?0:h<16?1:h>17?2:3];
- const f=sheet(a.n,`${a.opts?chips('opt',a.opts.map(o=>[o,o]),opt):''}${a.u!=='one'?`<label for="fN">${a.u==='h'?'Сколько часов':'Сколько минут'}<input id="fN" inputmode="decimal" value="${esc(String(def).replace('.',','))}" required></label>${chips('q',(a.u==='h'?[6,7,8,9]:[15,30,45,60,90,120]).map(n=>[n,n]),def)}`:''}
- <label for="fT">${esc(a.ask||'Заметка')} (необязательно)<input id="fT" maxlength="80" value="${a.id==='read'?esc(last?.note||''):''}"></label>${when()}<button class="btn cut" style="--c:#2f7d1f">Подтвердить</button>`,f=>{
+const placeFor=a=>log().find(e=>e.a===a.id&&e.pl)?.pl||WHERE[a.id]||'home';
+const placeChips=(a,sel)=>`<div class="lab"><span>Где</span>${chips('pl',Object.entries(PLACES).filter(([k])=>a?.id!=='sleep'||k==='home'||k==='clinic'),sel)}</div>`;
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return`${Math.floor(s/3600)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`};
+function begin(a,pl){if(P.now){toast('Сначала заверши текущее дело');finish();return}P.now={a:a.id,t:Date.now(),pl};poseNow=null;put('profile');close_();render();Sound.play('done');scrollTo({top:0,behavior:calm?'auto':'smooth'})}
+function finish(){const a=P.now&&actOf(P.now.a);if(!a){P.now=null;put('profile');render();return}confirmAct(a.id,P.now)}
+function confirmAct(id,run){const a=actOf(id);if(!a)return;const last=log().find(e=>e.a===id),h=new Date().getHours(),el=run?Math.max(1,Math.round((Date.now()-run.t)/6e4)):0;
+ const def=run?(a.u==='h'?Math.max(.1,Math.round(el/6)/10):Math.min(1440,el)):a.u==='h'?last?.m/60||8:last?.m||30,opt=a.opts?.[h<11?0:h<16?1:h>17?2:3],pl=run?run.pl:placeFor(a),long=run&&el>(a.u==='h'?840:360);
+ const f=sheet(run?`Завершить: ${a.n}`:a.n,`${run?`<p>Прошло: <b>${dur(el)}</b>${long?'. Таймер шёл долго, проверь время.':''}</p>`:`${placeChips(a,pl)}<button type="button" class="btn cut" id="go" style="--c:#5a2fd0">${a.id==='sleep'?'Ложусь спать':'Начать сейчас'}</button><h3 style="margin:6px 0 0">Или уже сделано</h3>`}${a.opts?chips('opt',a.opts.map(o=>[o,o]),opt):''}${a.u!=='one'?`<label for="fN">${a.u==='h'?'Сколько часов':'Сколько минут'}<input id="fN" inputmode="decimal" value="${esc(String(def).replace('.',','))}" required></label>${run?'':chips('q',(a.u==='h'?[6,7,8,9]:[15,30,45,60,90,120]).map(n=>[n,n]),def)}`:''}
+ <label for="fT">${esc(a.ask||'Заметка')} (необязательно)<input id="fT" maxlength="80" value="${a.id==='read'?esc(last?.note||''):''}"></label>${run?'':when()}<button class="btn cut" id="ok" style="--c:#2f7d1f">Подтвердить</button>${run?'<button type="button" class="link" id="drop">Отменить дело без записи</button>':''}`,f=>{
   const n=a.u==='one'?0:num(f.fN.value);if(a.u!=='one'&&!(n>0&&n<=(a.u==='h'?24:1440))){toast(a.u==='h'?'Укажи часы от 0 до 24':'Укажи минуты от 1 до 1440');return}
-  record({a:a.id,t:val(f,'opt')||a.n,i:a.i,s:a.s,m:Math.round(a.u==='h'?n*60:n),xp:xpOf(a,n),note:f.fT.value.trim(),at:at(f)},+val(f,'day')?null:a.pose||POSE[a.s])});
- const b=f.querySelector('.btn'),up=()=>{const n=a.u==='one'?0:num(f.fN.value);b.textContent=`Подтвердить: +${n>=0?xpOf(a,n):0} опыта`};up();
- f.addEventListener('chip',e=>{if(e.target.dataset.chips==='q')f.fN.value=e.detail;up()});f.addEventListener('input',up)}
+  const place=run?run.pl:val(f,'pl'),past=!run&&+val(f,'day');if(run){P.now=null;put('profile')}
+  record({a:a.id,t:val(f,'opt')||a.n,i:a.i,s:a.s,m:Math.round(a.u==='h'?n*60:a.u==='one'?(run?Math.min(180,el):0):n),xp:xpOf(a,n),note:f.fT.value.trim(),pl:place,at:run?Date.now():at(f)},past||run?null:a.pose||POSE[a.s],place)});
+ const b=f.querySelector('#ok'),up=()=>{const n=a.u==='one'?0:num(f.fN.value);b.textContent=`${run?'Завершить':'Подтвердить'}: +${n>=0?xpOf(a,n):0} опыта`};up();
+ f.addEventListener('chip',e=>{if(e.target.dataset.chips==='q')f.fN.value=e.detail;up()});f.addEventListener('input',up);
+ if(run)f.querySelector('#drop').onclick=()=>{P.now=null;put('profile');close_();render()};else f.querySelector('#go').onclick=()=>begin(a,val(f,'pl'))}
+function pickAct(){const f=sheet('Какое дело начать?',`<div class="tiles">${acts().map(a=>`<button type="button" class="tile cut" style="--c:${SK[a.s]?.[1]||'#6b5f70'}" data-s="${esc(a.id)}"><img src="${ico(a.i)}" alt="">${esc(a.n)}</button>`).join('')}</div>`);f.onclick=e=>{const b=e.target.closest('[data-s]');if(b)confirmAct(b.dataset.s)}}
+function placeSheet(){const cur=scenePlace();const f=sheet('Где ты сейчас?',`${chips('pl',Object.entries(PLACES),cur)}<p class="note">Персонаж перейдёт туда. ${P.now?'Текущее дело продолжится на новом месте.':'Через три часа без дел он вернётся домой.'}</p>`);f.addEventListener('chip',e=>{const p=e.detail;poseNow=null;if(P.now)P.now={...P.now,pl:p};else P.at=p==='home'?null:{p,t:Date.now()};put('profile');close_();render();Sound.play('tap')})}
+function sickOn(){P.sick=Date.now();P.at=null;poseNow=null;put('profile');render();toast('Отдыхай. Серия дней не прервётся')}
+function sickOff(){const n=Math.max(1,Math.round((new Date().setHours(12,0,0,0)-new Date(P.sick).setHours(12,0,0,0))/864e5)+1),id=uid();L[id]={k:'sick',t:'Болезнь',i:'pill',s:'care',from:P.sick,at:Date.now(),xp:0,note:`${n} ${n%10===1&&n%100!==11?'день':n%10>1&&n%10<5&&(n%100<12||n%100>14)?'дня':'дней'}, теперь лучше`};P.sick=0;put(id);put('profile');render();Sound.play('level')}
+function nowView(){const a=P.now&&actOf(P.now.a),o=[];
+ if(a)o.push(`<div class="run card"><span class="ic" style="--c:${SK[a.s]?.[1]||'#6b5f70'}"><img src="${ico(a.i)}" alt=""></span><div><b>${a.id==='sleep'?'Спишь':esc(a.n)}</b><small>${PLACES[P.now.pl]||'Дом'}, с ${new Date(P.now.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</small></div><strong id="timer">${clock(Date.now()-P.now.t)}</strong><button type="button" class="btn cut" style="--c:#c22a20" data-n="finish">${a.id==='sleep'?'Подъём':'Завершить'}</button></div>`);
+ if(P.sick)o.push(`<div class="run card"><span class="ic" style="--c:#c2402c"><img src="${ico('pill')}" alt=""></span><div><b>Болеешь</b><small>Отдыхай, серия дней сохранится</small></div><span></span><button type="button" class="btn cut" style="--c:#2f7d1f" data-n="well">Мне лучше</button></div>`);
+ if(!a)o.push(`<div class="row quick"><button type="button" class="btn cut" style="--c:#5a2fd0" data-n="pick">Начать дело</button><button type="button" class="btn cut" style="--c:#33467a" data-n="sleep">Ложусь спать</button>${P.sick?'':'<button type="button" class="btn cut" style="--c:#a8402e" data-n="sick">Болею</button>'}</div>`);
+ $('now').innerHTML=o.join('');$('place').innerHTML=`<img src="${ico('pin')}" alt="">${PLACES[scenePlace()]}`}
 
 function moneySheet(k){const inn=k==='in',tags=inn?['Зарплата','Подработка','Подарок','Продажа']:['Еда','Транспорт','Жильё','Учёба','Развлечения','Покупки'];
  sheet(inn?'Доход':'Расход',`<label for="fM">Сумма, ${esc(P.cur)}<input id="fM" inputmode="decimal" autocomplete="off" required></label>${chips('tag',tags.map(t=>[t,t]),tags[0])}<label for="fT">Заметка (необязательно)<input id="fT" maxlength="80"></label>${when()}<button class="btn cut" style="--c:${inn?'#2f7d1f':'#c22a20'}">${inn?'Деньги получены':'Записать трату'}</button>`,f=>{
@@ -140,20 +162,20 @@ function restore(first){sheet('Восстановить из копии',`<label
 
 // ---- Экраны ----
 const TABS=[['do','Дела','check','#2f8a6a'],['cash','Деньги','money','#9a7400'],['grow','Рост','chart','#c0582a'],['shop','Магазин','shop','#c23c44']];
-const item=(id,e)=>`<div class="it card"><span class="ic" style="--c:${e.k?'#3f7d2a':SK[e.s]?.[1]||'#6b5f70'}"><img src="${ico(ICO[e.i]?e.i:'star')}" alt=""></span><div><b>${esc(e.t)}</b><small>${[e.m?dur(+e.m):'',e.note,e.k!=='fix'?`+${+e.xp||0} опыта`:'',new Date(e.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})].filter(Boolean).map(esc).join(' · ')}</small></div><span class="r">${e.money?`<span class="${e.money>0?'plus':'minus'}">${e.money>0?'+':''}${esc(short(+e.money))}</span>`:''}<button class="link" type="button" data-del="${esc(id)}" aria-label="Удалить запись: ${esc(e.t)}">Удалить</button></span></div>`;
+const item=(id,e)=>`<div class="it card"><span class="ic" style="--c:${e.k?'#3f7d2a':SK[e.s]?.[1]||'#6b5f70'}"><img src="${ico(ICO[e.i]?e.i:'star')}" alt=""></span><div><b>${esc(e.t)}</b><small>${[e.m?dur(+e.m):'',e.pl?PLACES[e.pl]:'',e.note,real(e)?`+${+e.xp||0} опыта`:'',new Date(e.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})].filter(Boolean).map(esc).join(' · ')}</small></div><span class="r">${e.money?`<span class="${e.money>0?'plus':'minus'}">${e.money>0?'+':''}${esc(short(+e.money))}</span>`:''}<button class="link" type="button" data-del="${esc(id)}" aria-label="Удалить запись: ${esc(e.t)}">Удалить</button></span></div>`;
 const entries=f=>Object.entries(L).filter(([,e])=>f(e)).sort((a,b)=>b[1].at-a[1].at);
 let shown=30, back=0; // back: сколько дней назад смотрим
 const daysTo=k=>Math.round((daysAgo(0)-new Date(k+'T12:00').getTime())/864e5);
-function dayView(){const t=daysAgo(back),k=dkey(t),E=entries(e=>dkey(e.at)===k),d=E.map(x=>x[1]).filter(e=>e.k!=='fix'),xp=d.reduce((a,e)=>a+(e.xp||0),0),name=back===0?'Сегодня':back===1?'Вчера':new Date(t).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+function dayView(){const t=daysAgo(back),k=dkey(t),E=entries(e=>dkey(e.at)===k),d=E.map(x=>x[1]).filter(real),xp=d.reduce((a,e)=>a+(e.xp||0),0),name=back===0?'Сегодня':back===1?'Вчера':new Date(t).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
  return`<h3 id="dayT">${name[0].toUpperCase()+name.slice(1)}</h3><div class="days"><button type="button" class="btn cut" data-day="1">Раньше</button><input type="date" id="dp" value="${k}" max="${dkey(Date.now())}" aria-label="Выбрать день"><button type="button" class="btn cut" data-day="-1" ${back?'':'disabled'}>Позже</button></div>${back?`<p class="note" style="margin:8px 0">${d.length?`${d.length} ${deedsWord(d.length)}, +${xp} опыта`:'Нет записей'} · <button type="button" class="link" data-day="0" style="padding:0">Вернуться к сегодня</button></p>`:''}<div class="list" style="margin-top:8px">${E.length?E.map(([i,e])=>item(i,e)).join(''):`<p class="card empty">${back?'В этот день ничего не записано.':'Пока пусто. Нажми на первое дело, которое уже сделано.'}</p>`}</div>`}
 const aimsView=()=>`<h3>Цели</h3><div class="list">${P.aims.map(a=>{const l=aimLeft(a),d=aimDone(a);return`<div class="card aim"><div>${l?`<span>До цели «<b>${esc(a.n)}</b>» осталось</span><strong>${l} ${deedsWord(l)}</strong>`:`<span>Цель «<b>${esc(a.n)}</b>»</span><strong>достигнута</strong>`}<i class="bar g"><i style="width:${a.total?Math.min(100,d/a.total*100):100}%"></i></i></div><div>${l?`<button type="button" class="btn cut" style="--c:#2f7d1f" data-aim="${esc(a.id)}">Сделано</button>`:''}<button type="button" class="link" data-aedit="${esc(a.id)}">Изменить</button></div></div>`}).join('')}<button type="button" class="btn cut" style="--c:#7d4300" data-go="newAim">${P.aims.length?'Ещё одна цель':'Поставить цель'}</button></div>`;
 const VIEW={
- do(){const k=dkey(Date.now()),E=entries(e=>dkey(e.at)===k),d=E.map(x=>x[1]).filter(e=>e.k!=='fix'),xp=d.reduce((a,e)=>a+e.xp,0),m=d.filter(e=>e.a!=='sleep').reduce((a,e)=>a+(e.m||0),0),cnt={};d.forEach(e=>cnt[e.a]=(cnt[e.a]||0)+1);const st=streak();
+ do(){const k=dkey(Date.now()),E=entries(e=>dkey(e.at)===k),d=E.map(x=>x[1]).filter(real),xp=d.reduce((a,e)=>a+e.xp,0),m=d.filter(e=>e.a!=='sleep').reduce((a,e)=>a+(e.m||0),0),cnt={};d.forEach(e=>cnt[e.a]=(cnt[e.a]||0)+1);const st=streak();
   return`${aimsView()}<div class="panel card" style="margin-top:14px"><div>Мой<br>день</div><div><i class="bar"><i style="width:${Math.min(100,xp)}%"></i><em>${xp} из 100 опыта</em></i><div class="nums"><span style="--c:#1f7fa8"><b>${d.length}</b>сделано</span><span style="--c:#b45f00"><b>${m>=60?(m/60).toFixed(1).replace('.0','').replace('.',','):m}</b>${m>=60?'часов':'минут'}</span><span style="--c:#c22a20"><b>${st}</b>дней подряд</span></div></div></div>
   <h3>Что сделано?</h3><div class="tiles">${acts().map(a=>`<button type="button" class="tile cut" style="--c:${SK[a.s]?.[1]||'#6b5f70'}" data-act="${esc(a.id)}"><img src="${ico(a.i)}" alt="">${esc(a.n)}${cnt[a.id]?`<u>${cnt[a.id]}</u>`:''}</button>`).join('')}<button type="button" class="tile cut" style="--c:#3a2f42" data-go="newAct"><img src="${ico('star')}" alt="">Своё дело</button></div><button type="button" class="link" data-go="editActs">Настроить список</button>
   <h3>Планы</h3><div class="list">${P.plans.map(p=>`<div class="it card"><button type="button" class="ic" style="--c:#2f7d1f" data-plan="${esc(p.id)}" aria-label="Подтвердить: ${esc(p.t)}"><img src="${ico('check')}" alt=""></button><div><b>${esc(p.t)}</b><small>+10 опыта</small></div><span class="r"><button type="button" class="link" data-pdel="${esc(p.id)}">Убрать</button></span></div>`).join('')}<form id="pf" class="row"><input id="pt" maxlength="80" placeholder="Что нужно сделать" aria-label="Новый план" style="flex:3 1 180px;width:auto"><button class="btn cut" style="--c:#2f8a6a">Добавить</button></form></div>
   ${dayView()}`},
- cash(){const mk=dkey(Date.now()).slice(0,7),E=entries(e=>e.money),M=E.map(x=>x[1]).filter(e=>e.k!=='fix'&&dkey(e.at).startsWith(mk)),inn=M.filter(e=>e.money>0).reduce((a,e)=>a+e.money,0),ex=-M.filter(e=>e.money<0).reduce((a,e)=>a+e.money,0),by={};M.filter(e=>e.money<0).forEach(e=>by[e.t]=(by[e.t]||0)-e.money);const top=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ cash(){const mk=dkey(Date.now()).slice(0,7),E=entries(e=>e.money),M=E.map(x=>x[1]).filter(e=>real(e)&&dkey(e.at).startsWith(mk)),inn=M.filter(e=>e.money>0).reduce((a,e)=>a+e.money,0),ex=-M.filter(e=>e.money<0).reduce((a,e)=>a+e.money,0),by={};M.filter(e=>e.money<0).forEach(e=>by[e.t]=(by[e.t]||0)-e.money);const top=Object.entries(by).sort((a,b)=>b[1]-a[1]);
   return`<div class="card big"><span>В наличии</span><br><b>${esc(cash(money()))}</b><p>За этот месяц: <span class="plus">+${esc(cash(inn))}</span>, <span class="minus">−${esc(cash(ex))}</span></p></div><div class="row" style="margin-top:8px"><button type="button" class="btn cut" style="--c:#2f7d1f" data-go="inc">Доход</button><button type="button" class="btn cut" style="--c:#c22a20" data-go="exp">Расход</button><button type="button" class="btn cut" data-go="balance">Сверить</button></div>
   ${top.length?`<h3>Куда ушло за месяц</h3><div class="card big">${top.map(([t,v])=>`<div class="sk" style="grid-template-columns:108px 1fr auto;--c:#c22a20"><span>${esc(t)}</span><i class="bar"><i style="width:${v/top[0][1]*100}%"></i></i><span>${esc(short(v))}</span></div>`).join('')}</div>`:''}
   <h3>Движение денег</h3><div class="list">${E.length?E.slice(0,40).map(([i,e])=>item(i,e)).join(''):'<p class="card empty">Запиши первый доход или трату.</p>'}</div>`},
@@ -164,6 +186,8 @@ const VIEW={
   <h3>Достижения</h3><div class="card big">${ACH.map(([n,f])=>{const[v,t]=f(l),ok=v>=t;return`<div class="sk" style="grid-template-columns:minmax(0,1fr) 64px 72px;--c:${ok?'#54b030':'#b45f00'}"><span>${n}</span><i class="bar"><i style="width:${Math.min(100,v/t*100)}%"></i></i><span>${ok?'готово':`${Math.floor(v)} из ${t}`}</span></div>`}).join('')}</div>
   <h3>Журнал</h3><div class="list">${all.slice(0,shown).map(([i,e])=>{const d=dkey(e.at),h=d!==pd?`<b class="px" style="font-size:20px;margin-top:6px">${new Date(e.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'short'})}</b>`:'';pd=d;return h+item(i,e)}).join('')||'<p class="card empty">Здесь появится твоя история.</p>'}${all.length>shown?'<button type="button" class="btn cut" data-go="more">Показать ещё</button>':''}</div>`},
  shop(){const s=starSum();return`<h3>Вещи для комнаты</h3><p>Звёзды дают за опыт: одна за каждые 5. Настоящие деньги не тратятся. Сейчас у тебя звёзд: <b>${s}</b>.</p><div class="list" style="margin-top:10px">${Object.entries(SHOP).map(([k,[n,c]])=>{const h=P.items.includes(k);return`<div class="card row" style="padding:9px 12px 14px"><b style="flex:1">${n}</b><button type="button" class="btn cut" style="flex:none;--c:#c23c44" data-buy="${k}" ${h||s<c?'disabled':''}>${h?'В комнате':s<c?`Ещё ${c-s} зв.`:`Взять за ${c}`}</button></div>`}).join('')}</div>`}};
+$('now').onclick=e=>{const n=e.target.closest('[data-n]')?.dataset.n;if(n)({finish,pick:pickAct,sleep:()=>begin(actOf('sleep'),scenePlace()==='clinic'?'clinic':'home'),sick:sickOn,well:sickOff})[n]()};
+$('place').onclick=placeSheet;
 const GO={newAim:()=>aimSheet(),newAct,editActs,balance,inc:()=>moneySheet('in'),exp:()=>moneySheet('out'),more:()=>{shown+=50;render()}};
 $('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.act)confirmAct(d.act);else if(d.aim){const a=P.aims.find(a=>a.id===d.aim);if(a)aimStep(a)}else if(d.aedit){const a=P.aims.find(a=>a.id===d.aedit);if(a)aimSheet(a)}
@@ -187,14 +211,21 @@ function render(){
  $('cash').textContent=`${short(m)} ${P.cur}`;$('stars').textContent=starSum();$('i1').src=ico('money','#2f7d1f');$('i2').src=ico('star','#b45f00');
  $('date').textContent=new Date().toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit'});
  for(const t of $('tabs').children)t.dataset.t===tab?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current');
+ nowView();
  const draft=$('pt')?.value,foc=document.activeElement?.id==='pt';$('view').innerHTML=VIEW[tab]();if($('pt')&&draft){$('pt').value=draft}if(foc)$('pt')?.focus();
  const E=log(),eat=E.find(e=>e.a==='eat'),sl=E.find(e=>e.a==='sleep'),ago=e=>(Date.now()-e.at)/36e5,t=[];
  if(sl&&ago(sl)<24)t.push('Сон '+dur(+sl.m));if(eat&&ago(eat)<24){const h=Math.floor(ago(eat));t.push(h<1?'Еда недавно':`Еда ${h} ч назад`)}$('mood').innerHTML=t.map(s=>`<span>${esc(s)}</span>`).join('')}
 
-function pose(){if(poseNow&&Date.now()-poseNow.t<9e5)return poseNow.p;const e=log().find(e=>e.a&&e.a!=='plan'&&e.a!=='aim'),h=new Date().getHours();if(e&&Date.now()-e.at<36e5&&e.a!=='sleep'){const a=[...ACTS,...P.acts].find(a=>a.id===e.a);return a?.pose||POSE[e.s]||'desk'}return h>=23||h<6?'sleep':'desk'}
-let lastT=0,cp='desk',cpT=-1e9,day=dkey(Date.now());
-function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<66)return;T+=Math.min(.2,(t-lastT)/1000);lastT=t;if(t-cpT>1000||poseNow?.t!==frame.p){cp=pose();cpT=t;frame.p=poseNow?.t;if(day!==dkey(Date.now())){day=dkey(Date.now());back=0;if($('back').hidden)render()}}
- const k=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)/RW));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);room(P,i=>P.items.includes(i),cp,new Date())}
+// Что и где делает персонаж: текущее дело, затем только что записанное, болезнь, выбранное место
+function doing(){if(P.now){const a=actOf(P.now.a);if(a)return[a.pose||POSE[a.s]||'desk',P.now.pl||'home']}
+ if(poseNow&&Date.now()-poseNow.t<6e5)return[poseNow.p,poseNow.pl];
+ const at=P.at&&Date.now()-P.at.t<108e5?P.at.p:'home';if(P.sick)return['sick',at==='clinic'?at:'home'];
+ if(at!=='home')return[{park:'walk',cafe:'rest',office:'desk',class:'read',lib:'read',gym:'stand',shop:'stand',road:'rest',clinic:'stand'}[at],at];
+ const h=new Date().getHours();return[h>=23||h<6?'sleep':'desk','home']}
+const scenePlace=()=>doing()[1];
+let lastT=0,cp=['desk','home'],cpT=-1e9,day=dkey(Date.now());
+function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<66)return;T+=Math.min(.2,(t-lastT)/1000);lastT=t;if(t-cpT>=990||poseNow?.t!==frame.p||frame.n!==P.now){cp=doing();cpT=t;frame.p=poseNow?.t;frame.n=P.now;const pn=PLACES[cp[1]];if($('place').textContent!==pn)nowView();if(P.now&&$('timer'))$('timer').textContent=clock(Date.now()-P.now.t);if(day!==dkey(Date.now())){day=dkey(Date.now());back=0;if($('back').hidden)render()}}
+ const k=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)/RW));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);scene(P,i=>P.items.includes(i),cp[0],new Date(),cp[1])}
 function show(){$('load').hidden=true;$('app').hidden=$('tabs').hidden=false;render()}
 // Кнопка «Назад» в приложении Android: true, если есть что закрыть
 window.goBack=()=>{if(!$('back').hidden){if($('shX').hidden)return false;close_();return true}if(P&&tab!=='do'){tab='do';render();scrollTo(0,0);return true}return false};
