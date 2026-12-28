@@ -1,0 +1,37 @@
+# Выкладывает проверенный файл для iPhone в Releases после успешной сборки iOS
+name: Release
+on:
+  workflow_run:
+    workflows: [iOS]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Номер успешной сборки iOS
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run || github.event.workflow_run.id }}
+    steps:
+      - name: Файл в Releases
+        run: |
+          set -euo pipefail
+          read -r NAME BRANCH END SHA < <(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq '[.name,.head_branch,.conclusion,.head_sha]|join(" ")')
+          [ "$NAME $BRANCH $END" = "iOS main success" ]
+          gh run download "$RUN" -n my-life-ios -D out
+          V=$(gh api "repos/$GH_REPO/contents/ios/project.yml?ref=$SHA" -H 'Accept: application/vnd.github.raw' | sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p')
+          [ -n "$V" ]
+          F="my-life-$V.ipa"; mv out/my-life-unsigned.ipa "$F"; ls -l "$F"
+          if ! gh release view "v$V" >/dev/null 2>&1; then
+            gh release create "v$V" --target "$SHA" --title "Моя жизнь $V" --notes "Файл для iPhone без подписи. Ставится с компьютера через Sideloadly со своим Apple ID, бесплатная подпись действует 7 дней. Без компьютера: откройте https://askhatmaksut.github.io/panelka/ в Safari и выберите «Поделиться» → «На экран „Домой“»."
+          fi
+          gh release upload "v$V" "$F" --clobber
