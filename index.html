@@ -6,7 +6,15 @@
 <title>Моя жизнь: игра</title>
 <meta name="claude:search" content="A Russian-language life tracker that looks like a pixel-art indie game. The person confirms things done in real life, such as reading, studying, eating, training or earning money, and a pixel character gains levels, skills and items for the room. Tracks money, a savings goal, plans, streaks and a journal. Also: gamified habit tracker, life RPG, Habitica-like, трекер привычек.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ffd680' d='M0 0h8v8H0z'/%3E%3Cpath fill='%23d93a2b' d='M1 2h2v1h2V2h2v2H6v1H5v1H3V5H2V4H1z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Handjet:wght@700&display=swap">
+<link rel="stylesheet" href="fonts.css">
+<!-- pwa:start -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Моя жизнь">
+<meta name="theme-color" content="#ffd680">
+<!-- pwa:end -->
 <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
@@ -29,5 +37,8 @@
 <div id="toast" role="status"></div>
 <script src="sprites.js?v=2"></script>
 <script src="app.js?v=3"></script>
+<!-- pwa:start -->
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+<!-- pwa:end -->
 </body>
 </html>

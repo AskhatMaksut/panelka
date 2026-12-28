@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}"; export KEYPASS
 B=build; rm -rf $B; mkdir -p $B/assets $B/classes
 cp ../sprites.js ../app.js $B/assets/
-cat fonts.css ../style.css > $B/assets/style.css
-sed -e '/fonts.googleapis.com/d' -e 's/?v=[0-9]*"/"/' ../index.html > $B/assets/index.html
+cat ../fonts.css ../style.css > $B/assets/style.css
+sed -e '/fonts.css/d' -e '/pwa:start/,/pwa:end/d' -e 's/?v=[0-9]*"/"/' ../index.html > $B/assets/index.html
 aapt2 compile --dir res -o $B/res.zip
 aapt2 link -o $B/raw.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A $B/assets $B/res.zip
 javac -nowarn -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR" -d $B/classes $(find java -name '*.java')

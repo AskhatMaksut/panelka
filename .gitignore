@@ -2,3 +2,8 @@ android/build/
 *.jks
 *.keystore
 javac.*.args
+ios/web/
+ios/*.xcodeproj/
+ios/Info.plist
+ios/dd/
+ios/out/

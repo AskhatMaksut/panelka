@@ -1,0 +1,46 @@
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Проект
+        run: cd ios && ./web.sh && xcodegen
+      - name: IPA без подписи
+        run: |
+          cd ios
+          xcodebuild -project MyLife.xcodeproj -scheme MyLife -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p out/Payload && cp -R dd/Build/Products/Release-iphoneos/MyLife.app out/Payload/
+          (cd out && zip -qry my-life-unsigned.ipa Payload && rm -rf Payload && unzip -l my-life-unsigned.ipa)
+      - name: Проверка в симуляторе
+        run: |
+          cd ios
+          xcodebuild -project MyLife.xcodeproj -scheme MyLife -configuration Debug -sdk iphonesimulator -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet build
+          ID=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
+          APP=io.github.askhatmaksut.mylife
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" dd/Build/Products/Debug-iphonesimulator/MyLife.app
+          for n in 1 2; do
+            xcrun simctl launch --stderr="$PWD/log$n.txt" "$ID" $APP -probe
+            for i in $(seq 40); do grep -q PROBE "log$n.txt" && break; sleep 2; done
+            sleep 5
+            xcrun simctl io "$ID" screenshot "out/screen$n.png"
+            xcrun simctl terminate "$ID" $APP
+            grep PROBE "log$n.txt"
+          done
+          grep -q 'CREATED Test 1 ok' log1.txt
+          grep -q 'FOUND Test 1 false ok' log2.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: my-life-ios
+          path: ios/out
