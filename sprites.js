@@ -9,9 +9,9 @@ function disc(x,y,r,c){for(let i=-r;i<=r;i++){const w=Math.round(Math.sqrt(r*r-i
 // Персонаж рисуется в буфер с шагом в полклетки (рост 96 точек), затем получает контур.
 const PB=document.createElement('canvas'),PC=PB.getContext('2d',{willReadFrequently:true}),SB=document.createElement('canvas'),SC=SB.getContext('2d');PB.width=SB.width=130;PB.height=SB.height=130;
 const OUT='#2a1a2e';
-// o: hands [[x,y] ближняя, [x,y] дальняя] от стоп вперёд и вверх, eyes:'closed', talk
+// o: hands [[x,y] ближняя, [x,y] дальняя] от стоп вперёд и вверх , eyes:'closed'
 function sprite(l,walk=0,sit=0,o={}){
- const c=PC,p=l.pants||'#3d4a6b',pd=mix(p,'#15102a',.35),s=l.shirt,sd=mix(s,'#2d1b36',.28),sl=mix(s,'#ffffff',.3),k=l.skin,kd=mix(k,'#8a3a3a',.22),kl=mix(k,'#ffffff',.25),h=l.hair,hd=mix(h,'#150a1a',.35),hl=mix(h,'#ffffff',.28);
+ const c=PC,p=l.pants||'#3d4a6b',pd=mix(p,'#15102a',.35),s=l.shirt,sd=mix(s,'#2d1b36',.28),sl=mix(s,'#ffffff',.3),k=l.skin,kd=mix(k,'#8a3a3a',.22),h=l.hair;
  c.clearRect(0,0,130,130);
  const q=(x,y,w,H,f)=>{c.fillStyle=f;c.fillRect(Math.round(x)+60,Math.round(y)+116,w,H)};
  const limb=(x1,y1,x2,y2,w,f)=>{const n=Math.max(1,Math.ceil(Math.max(Math.abs(x2-x1),Math.abs(y2-y1))));for(let i=0;i<=n;i++)q(x1+(x2-x1)*i/n-w/2,y1+(y2-y1)*i/n-w/2,w,w,f)};
@@ -23,24 +23,21 @@ function sprite(l,walk=0,sit=0,o={}){
  const leg=(a,f,d)=>{limb(0,hip+1,a[0][0],a[0][1],9,f);limb(a[0][0],a[0][1],a[1][0],a[1][1]-1,8,f);q(a[1][0]-5,a[1][1]-1,12,5,d);q(a[1][0]-5,a[1][1]+2,13,2,'#e9e2da')};
  const arm=(t,sx,f,sk)=>{let[x,y]=t;const dx=x-sx,dy=y-(sh+3),D=Math.min(27.5,Math.hypot(dx,dy)||1),a=Math.atan2(dy,dx),e=Math.acos(D/28),X=sx+Math.cos(a+e)*14,Y=sh+3+Math.sin(a+e)*14;x=sx+Math.cos(a)*D;y=sh+3+Math.sin(a)*D;limb(X,Y,x,y,5,sk);limb(sx,sh+3,X,Y,8,f);limb(X-.5,Y,X+(x-X)*.15,Y+(y-Y)*.15,8,mix(f,'#2d1b36',.18));q(x-3,y-3,7,7,sk)};
  const sw=walk?Math.sin(walk*7)*13:0,hd2=o.hands||[[3-sw,sh+28],[-1+sw,sh+28]];
- if(l.style===2){q(-13,H-18,9,36,hd);q(-12,H-18,6,34,h)}
+ if(l.style===2)q(-14,H-18,8,28,h);
  arm(hd2[1],-1,mix(sd,'#2d1b36',.2),kd);
  leg(legs[1],pd,'#1d1426');leg(legs[0],p,'#33233c');
  // туловище
  q(-9,sh-2,18,3,s);q(-10,sh,20,hip-sh+3,s);q(-10,sh,6,hip-sh+3,sd);q(4,sh+1,4,hip-sh-3,sl);q(-10,hip,20,3,sd);q(-10,hip+3,20,2,'#1d1426');q(4,hip+3,4,2,'#e0a020');
  q(-3,sh-2,10,3,kd);q(-4,sh,12,2,sl);q(-1,sh+10,9,2,mix(s,'#ffffff',.55));q(-1,sh+13,9,1,mix(s,'#ffffff',.55));
  if(l.apron){q(0,sh+5,11,hip-sh+12,l.apron);q(0,sh+5,11,2,mix(l.apron,'#ffffff',.3));q(3,sh+18,6,1,mix(l.apron,'#ffffff',.4))}
- // голова
- q(-3,H-2,8,5,kd);q(-9,H-23,20,22,k);q(-11,H-21,23,18,k);q(-11,H-21,5,17,kd);q(-9,H-3,17,2,kd);q(6,H-20,4,3,kl);q(12,H-13,2,4,k);q(12,H-10,2,1,kd);
- q(-5,H-14,5,7,kd);q(-4,H-13,3,4,k);q(5,H-8,5,2,mix(k,'#e8604a',.35));
- const blink=o.eyes==='closed'||(!calm&&(T%3.9)<.13);
- if(blink)q(5,H-12,5,1,OUT);else{q(5,H-15,4,6,'#fff');q(7,H-15,3,6,OUT);q(8,H-14,1,2,'#fff')}
- q(4,H-18,6,1,hd);if(o.talk)q(6,H-6,5,3,'#7a2430');else{q(6,H-5,5,1,'#7a3038');q(5,H-6,1,1,'#7a3038')}
- if(l.glasses){q(3,H-16,9,1,OUT);q(3,H-9,9,1,OUT);q(3,H-16,1,8,OUT);q(11,H-16,1,8,OUT);q(-5,H-13,8,1,OUT)}
- // волосы
- q(-10,H-27,20,6,h);q(-13,H-24,24,5,h);q(-13,H-22,6,12,h);q(-13,H-24,3,13,hd);q(-7,H-26,11,2,hl);q(-3,H-23,6,1,hl);
- if(l.style===0){q(3,H-29,8,5,h);q(8,H-30,5,4,h);q(4,H-29,5,1,hl);q(-12,H-11,3,3,hd)}
- else{q(1,H-22,10,4,h);q(9,H-20,3,4,h);q(-14,H-22,8,l.style===1?21:24,h);q(-14,H-20,3,l.style===1?18:22,hd);q(-10,H-16,1,10,hl);q(-7,H-12,2,l.style===1?10:12,h)}
+ // голова: простое лицо крупными пикселями, один пиксель = одна клетка сцены
+ const f=(a,y,w,n,c)=>q(a*2,H+(y+21)*2,w*2,n*2,c),fk=mix(k,'#8a3a3a',.25),fh=mix(h,'#ffffff',.22),D='#2d1b36';
+ q(-3,H-2,8,5,kd);f(-5,-31,10,10,k);f(-5,-31,3,10,fk);f(5,-26,1,2,k);
+ if(o.eyes==='closed')f(1,-26,3,1,D);else f(2,-27,1,2,D);f(0,-24,4,1,fk);
+ if(l.glasses){f(0,-28,5,1,D);f(0,-25,5,1,D)}
+ f(-6,-33,11,4,h);f(-6,-31,3,6,h);f(-2,-33,5,1,fh);
+ if(l.style===1){f(-6,-31,4,10,h);f(3,-31,3,3,h)}
+ if(l.style===0)f(3,-34,3,2,h);
  arm(hd2[0],-2,s,k);
  // контур
  SC.globalCompositeOperation='source-over';SC.clearRect(0,0,130,130);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])SC.drawImage(PB,a,b);SC.globalCompositeOperation='source-in';SC.fillStyle=OUT;SC.fillRect(0,0,130,130);SC.globalCompositeOperation='source-over';SC.drawImage(PB,0,0);return SB}
@@ -145,7 +142,7 @@ function room(p,has,pose,now){
  if(!night&&h>7.5&&!sleep)sunbeam(13,17,54,41);glow(128,18,night?100:46,'255,214,120',night?.34:.12);
  chair();const t=calm?0:T;
  if(pose==='desk'){GY=99;const b=Math.floor(t*7)%2;person(28,L,1,0,1,0,{hands:[[25,-48-b*2],[21,-50+b*2]]});GY=0}
- else if(pose==='eat'){box(38,74,12,2,'#fff');R(39.5,72,9,2.5,'#e8743b');R(41,71,3,1.5,'#6fba5a');steam(41,68);const e=calm?0:Math.max(0,Math.sin(t*2));GY=99;const hx=22-e*9,hy=-52-e*8;person(28,L,1,0,1,0,{hands:[[hx,hy],[18,-48]],talk:e>.8});GY=0;R(28+hx/2+1,99+hy/2-4,.75,5,'#e6e8ea')}
+ else if(pose==='eat'){box(38,74,12,2,'#fff');R(39.5,72,9,2.5,'#e8743b');R(41,71,3,1.5,'#6fba5a');steam(41,68);const e=calm?0:Math.max(0,Math.sin(t*2));GY=99;const hx=22-e*9,hy=-52-e*8;person(28,L,1,0,1,0,{hands:[[hx,hy],[18,-48]]});GY=0;R(28+hx/2+1,99+hy/2-4,.75,5,'#e6e8ea')}
  else if(['read','rest','music'].includes(pose)){seated(pose,L,162,96,-1)}
  else if(!sleep&&pose!=='sick')acting(pose,L,'home',p);
  if(xmas){shade(176,120,24);R(186,111,5,8,'#5a3a30');[[9,24,99],[8,19,90],[6,13,81]].forEach(([a,w,y])=>{for(let j=0;j<24;j++){const d=w/2*(j+4)/26;R(188.5-d-.5,y+j*.5,d*2+1,.5,OUT);R(188.5-d,y+j*.5,d*2,.5,j%6<2?'#4f9a58':'#33733c')}});[[180,108],[195,109],[186,101],[192,95],[184,93],[189,86],[190,106]].forEach((a,i)=>{const c=['#ff5a47','#f2d33d','#6a9aff'][i%3];R(a[0],a[1],2,2,c);R(a[0],a[1],.5,.5,'#fff')});R(187,76,3,6,'#f2d33d');R(185.5,78,6,2,'#f2d33d');glow(188.5,79,14,'255,230,120',.4);box(166,110,12,10,'#5a86ff');R(171,110,2,10,'#f2d33d');R(168,108,8,2,'#f2d33d');box(178,114,8,6,'#d93a2b');R(181.5,114,1,6,'#fff')}
