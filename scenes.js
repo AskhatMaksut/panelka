@@ -4,6 +4,7 @@ const zzz=(x,y)=>{for(let i=0;i<3;i++){const b=y-i*8-(calm?0:(T*3)%6),a=x+i*6;R(
 const steam=(x,y)=>{for(let i=0;i<3;i++){const k=calm?i*2:(T*5+i*2.5)%8;R(x+i*2.5+Math.sin(k+i),y-k,1,2,`rgba(255,255,255,${.8-k*.09})`)}};
 // Лежит головой влево: спрайт повёрнут, одеяло поверх. y — уровень подушки
 function lying(l,x,y,sick,cover){
+ HEAD=[x+7,y-8];
  const im=sprite(l,0,0,{eyes:'closed',hands:[[4,-42],[0,-42]]});g.save();g.imageSmoothingEnabled=false;g.translate(x+48,y);g.rotate(-Math.PI/2);g.drawImage(im,-30,-58,65,65);g.restore();
  const br=calm?0:Math.round(Math.sin(T*1.6)*1.2+1.2)/2;if(typeof cover==='function')cover(x+14,y-6.5-br,39,14.5+br);else{box(x+14,y-6.5-br,40,13+br,cover);R(x+14,y-6.5-br,40,2.5,mix(cover,'#ffffff',.4))}
  if(sick){box(x+2,y-9,6,3,'#8ed4e8');R(x+3,y-10.5,3,1.5,'#d8f4fa');R(x+10,y-9,.75,3.5,'#fff');R(x+10,y-10,.75,1.5,'#d93a2b')}}
@@ -40,12 +41,13 @@ function acting(pose,L,place,p){
  const t=calm?0:T,X=96,F=117;
  if(pose==='sleep'||pose==='sick'){lying(L,78,83,pose==='sick','#8ec4dc');return}
  if(pose==='walk'||pose==='pet'){GY=F;if(place==='park'||calm)person(X,L,1,calm?0:t+.01);else{const c=(t*18)%240;person(c<120?40+c:280-c,L,c<120?1:-1,t+.01)}if(pose==='pet')cat(X-32,1,!calm);GY=0;return}
- if(pose==='people'){const s=Math.floor(t/1.8)%2,w=Math.sin(t*6)*4;GY=F;person(X-13,L,1,0,0,0,s?{hands:[[20,-60+w],[4,-42]]}:{});person(X+17,{skin:'#dfa678',hair:'#33232b',shirt:'#c2478a',style:2},-1,0,0,0,s?{}:{hands:[[20,-58+w],[4,-42]]});GY=0;const a=s?X-26:X+8;box(a,49,25,12,'#fff');R(a+11,61,3,2.5,'#fff');for(let i=0;i<3;i++)R(a+5+i*6,54-(Math.floor(t*4)%3===i?1:0),2.5,2.5,OUT);return}
+ if(pose==='people'){const s=Math.floor(t/1.8)%2,w=Math.sin(t*6)*4;GY=F;person(X-13,L,1,0,0,0,s?{hands:[[20,-60+w],[4,-42]]}:{});person(X+17,{skin:'#dfa678',hair:'#33232b',shirt:'#c2478a',style:2},-1,0,0,0,s?{npc:1}:{npc:1,hands:[[20,-58+w],[4,-42]]});GY=0;const a=s?X-26:X+8;box(a,49,25,12,'#fff');R(a+11,61,3,2.5,'#fff');for(let i=0;i<3;i++)R(a+5+i*6,54-(Math.floor(t*4)%3===i?1:0),2.5,2.5,OUT);return}
  if(pose==='gym'){const e=(Math.sin(t*2.6)+1)/2,y=-70-e*24;GY=F;person(X,L,1,0,0,0,{hands:[[9,y],[5,y]]});GY=0;const b=F+y/2-.5;R(X-19,b,44,1.5,'#e6e8ea');for(const x of[-19,-16,20,23])box(X+x,b-(x===-16||x===20?6:4),2.5,x===-16||x===20?13:9,'#3a2f48');R(X+3,b-1.5,3.5,3.5,L.skin);if(e>.7&&!calm)R(X+9,F-46+(t*9)%6,1,1.5,'#a9e4f8');return}
  if(pose==='clean'){const s=Math.sin(t*3.4)*7;GY=F;person(X,L,1,0,0,0,{hands:[[18+s*.5,-50],[14+s*.4,-62]]});GY=0;for(let i=0;i<34;i++)R(X+7+s*.25+(i/34)*(5+s*.5),F-34+i,1.5,1.5,'#d9a441');const bx=X+9+s*.75;box(bx-1,F-3,9,2,'#c9503a');for(let i=0;i<5;i++)R(bx-1+i*2,F-1,1,3,'#f2d33d');if(!calm)for(let i=0;i<3;i++)R(bx+9+i*2,F-(t*8+i*3)%7,1,1,'rgba(255,255,255,.6)');return}
  if(pose==='cook'){shade(108,F,28);box(108,F-23,26,23,'#e6e8ea');R(111,F-16,20,12,OUT);R(112,F-15,18,10,'#e8743b');fadeV(112,F-15,18,10,'255,220,90',.6,0);for(let i=0;i<4;i++)R(111+i*5,F-21,2,2,'#d93a2b');box(107,F-25,28,2,'#4a4458');const s=Math.sin(t*5)*2;GY=F;person(X,L,1,0,0,0,{hands:[[26,-60+s],[20,-54]]});GY=0;R(X+12,F-30+s/2,8,1.5,'#3a2f48');box(X+18,F-31+s/2,14,4,'#3a2f48');R(X+20,F-32+s/2-Math.max(0,s)*2,9,2,'#f2b04a');steam(X+21,F-37);return}
  if(pose==='wash'){R(X+8,44,1.5,52,'#c3cbd2');R(X-2,43,12,1.5,'#c3cbd2');box(X-6,44,9,3,'#c3cbd2');GY=F-3;person(X,L,1,0,0,0,{eyes:'closed',hands:[[8,-86+Math.sin(t*6)*3],[-6,-84]]});GY=0;if(!calm)for(let i=0;i<16;i++)R(X-7+hash(i)*13,48+(hash(i,2)*56+t*60)%52,.75,3,'rgba(170,225,250,.85)');box(X-19,F-17,38,17,'#fff');R(X-21,F-18.5,42,2.5,'#e6f0f4');for(let i=0;i<8;i++)disc(X-15+i*4.5,F-19+Math.sin(t*2+i)*1,2,'#f4fbff');return}
  if(pose==='stand'){GY=F;person(X,L,1);GY=0;return}
+ if(pose==='idle'){const c=t%24,dir=c>15&&c<21?-1:1;GY=F;person(place==='home'?100:X,L,dir,0,0,0,!calm&&t%4<.2?{eyes:'closed'}:{});GY=0;return}
  // сидя за столиком
  shade(82,F,64);R(85,F-10,2,10,'#5a3a30');R(94,F-10,2,10,'#5a3a30');box(83,F-12,15,2.5,'#a8623d');
  if(pose==='music'){seated('music',L,90,F,1);return}
@@ -54,7 +56,17 @@ function acting(pose,L,place,p){
  if(pose==='rest'){table();box(118,top-1.5,12,1.5,'#fff');R(121,top-5,6,3.5,'#c2478a');R(121,top-5,6,1,'#ffd6e0');seated('rest',L,90,F,1,1);return}
  if(pose==='eat'){table();box(104,top-1.5,14,1.5,'#fff');R(106,top-4,10,2.5,'#e8743b');R(108,top-5,4,1.5,'#6fba5a');steam(108,top-8);box(126,top-7,4.5,7,'#d93a2b');R(127,top-9,.5,3,'#fff');const e=Math.max(0,Math.sin(t*2)),hx=25-e*12,hy=-49-e*10;GY=F;person(90,L,1,0,1,0,{hands:[[hx,hy],[20,-46]]});GY=0;R(90+hx/2+1,F+hy/2-4,.75,5,'#c3cbd2');return}
  table();const b=Math.floor(t*7)%2;box(105,top-1.5,13,1.5,'#8d99a6');for(let i=0;i<14;i++)R(117+i*.25,top-1.5-i,1.5,1,'#3a2f48');glow(114,top-8,14,'140,230,230',.35);box(130,top-6,4.5,6,'#fff');steam(130,top-9);GY=F;person(90,L,1,0,1,0,{hands:[[29,-46-b*2],[25,-48+b*2]]});GY=0}
-function scene(p,has,pose,now,place){g.imageSmoothingEnabled=false;view_(p,has,pose,now,place);vignette()}
+function scene(p,has,pose,now,place,bub){g.imageSmoothingEnabled=false;HEAD=null;view_(p,has,pose,now,place);vignette();if(bub&&HEAD)bubbles(HEAD[0],HEAD[1])}
+// Пузырьки с очками поднимаются над головой, пока идёт дело
+function bubble(x,y,r,txt){disc(x,y,r,'rgba(120,70,10,.8)');disc(x,y-.5,r-1,'rgba(255,214,80,.95)');R(x-r*.55,y-r*.65,Math.max(1,r*.4),1,'#fffbe0');
+ if(txt){const c='#7a3b00';R(x-3.5,y-.5,3,1,c);R(x-2.5,y-1.5,1,3,c);R(x+1.5,y-2.5,1,5,c);R(x+.5,y-1.5,1,1,c);R(x+.5,y+1.5,3,1,c)}}
+function bubbles(x,y){GY=OX=0;const rise=Math.max(14,Math.min(40,y-8)),N=6,life=3.6;
+ if(calm){bubble(x+6,y-12,6,1);return}
+ for(let i=0;i<N;i++){const tt=T+i*life/N,n=Math.floor(tt/life),k=(tt%life)/life,big=i%2===0,side=(hash(n,i)-.5)*18;
+  const bx=Math.max(8,Math.min(RW-8,x+side*(.4+k)+Math.sin(k*7+i)*2.5)),by=y-2-k*rise,r=big?Math.round(3+Math.min(1,k*5)*3):Math.round(1+k*1.6);
+  if(k>.9){g.globalAlpha=(1-k)*10;for(let j=0;j<6;j++){const a=j*1.047,d=r+(k-.9)*40;R(bx+Math.cos(a)*d,by+Math.sin(a)*d,1,1,'#ffe27a')}}
+  else{g.globalAlpha=Math.min(1,k*6);bubble(bx,by,r,big&&r>=6)}
+  g.globalAlpha=1}}
 function view_(p,has,pose,now,place){
  if(place==='home'||!BG[place]){room(p,has,pose,now);return}
  const h=now.getHours()+now.getMinutes()/60,[u,v]=sky(h,false),night=h>=19||h<6.5;GY=OX=0;BG.night=night;BG.snow=now.getMonth()===11||now.getMonth()<2;

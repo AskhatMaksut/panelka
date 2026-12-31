@@ -121,8 +121,8 @@ const limSheet=()=>{const k=dkey(Date.now()),D=Object.values(L).filter(x=>dkey(x
  <p class="note">Сверх лимита запись сохраняется без опыта. Раньше заработанный опыт не меняется.</p><button class="btn cut" style="--c:#2f7d1f">Понятно</button>`,()=>close_())};
 function record(e,pose,pl,ms){
  const g1=limitXp(e,ms);e={...e,xp:g1.xp};if(g1.why)setTimeout(()=>toast(`${g1.why}. Засчитано: +${g1.xp}`),50);
- const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);if(pose)poseNow={p:pose,t:Date.now(),pl:pl||'home'};
- const f=$('fly');f.innerHTML=e.xp||!e.money?`<b>+${e.xp} опыта</b>`:''+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
+ const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);
+ const f=$('fly');f.innerHTML=(e.xp||!e.money?`<b>+${e.xp} опыта</b>`:'')+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
  back=0;close_();render();scrollTo({top:0,behavior:calm?'auto':'smooth'});const l1=level(xpSum());Sound.play(e.money>0?'coin':e.money<0?'spend':'done');if(l1>l0){toast(`Новый уровень: ${l1}!`);Sound.play('level',.45)}}
 const xpOf=(a,n)=>a.u==='one'?6:a.u==='h'?Math.round(clamp(n,0,9)*2.5):Math.max(1,Math.round(clamp(n,0,300)/2));
 
@@ -251,16 +251,18 @@ function render(){
  const E=log(),eat=E.find(e=>e.a==='eat'),sl=E.find(e=>e.a==='sleep'),ago=e=>(Date.now()-e.at)/36e5,t=[];
  if(sl&&ago(sl)<24)t.push('Сон '+dur(+sl.m));if(eat&&ago(eat)<24){const h=Math.floor(ago(eat));t.push(h<1?'Еда недавно':`Еда ${h} ч назад`)}$('mood').innerHTML=t.map(s=>`<span>${esc(s)}</span>`).join('')}
 
-// Что и где делает персонаж: текущее дело, затем только что записанное, болезнь, выбранное место
+// Что и где делает персонаж: текущее дело, болезнь или просто стоит на выбранном месте
 function doing(){if(P.now){const a=actOf(P.now.a);if(a)return[a.pose||POSE[a.s]||'desk',P.now.pl||'home']}
- if(poseNow&&Date.now()-poseNow.t<6e5)return[poseNow.p,poseNow.pl];
  const at=P.at&&Date.now()-P.at.t<108e5?P.at.p:'home';if(P.sick)return['sick',at==='clinic'?at:'home'];
- if(at!=='home')return[{park:'walk',cafe:'rest',office:'desk',class:'read',lib:'read',gym:'stand',shop:'stand',road:'rest',clinic:'stand'}[at],at];
- const h=new Date().getHours();return[h>=23||h<6?'sleep':'desk','home']}
+ return['idle',PLACES[at]?at:'home']}
+// Пузырьки очков, пока за текущее дело ещё можно получить опыт
+function earning(){const r=P.sch?.run,a=P.now&&actOf(P.now.a);if(!a&&!r)return false;
+ const ms=Math.max(6e4,Date.now()-(a?P.now.t:r.at)),m=Math.max(1,Math.round(ms/6e4));
+ return limitXp(a?{a:a.id,tm:1,xp:xpOf(a,a.u==='h'?m/60:m)}:{a:'plan',tm:1,pn:1,xp:10},ms).xp>0}
 const scenePlace=()=>doing()[1];
-let lastT=0,cp=['desk','home'],cpT=-1e9,day=dkey(Date.now());
-function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<66)return;T+=Math.min(.2,(t-lastT)/1000);lastT=t;if(t-cpT>=990||poseNow?.t!==frame.p||frame.n!==P.now){cp=doing();cpT=t;frame.p=poseNow?.t;frame.n=P.now;const pn=PLACES[cp[1]];if($('place').textContent!==pn)nowView();if(P.now&&$('timer'))$('timer').textContent=clock(Date.now()-P.now.t);if(day!==dkey(Date.now())){day=dkey(Date.now());back=0;if($('back').hidden)render()}}
- const k=2*Math.max(1,Math.ceil(cv.clientWidth*(devicePixelRatio||1)/RW/2));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);scene(P,i=>P.items.includes(i),cp[0],new Date(),cp[1])}
+let lastT=0,cp=['idle','home'],earn=false,cpT=-1e9,day=dkey(Date.now());
+function frame(t){requestAnimationFrame(frame);if(!P||$('app').hidden||t-lastT<66)return;T+=Math.min(.2,(t-lastT)/1000);lastT=t;if(t-cpT>=990||poseNow?.t!==frame.p||frame.n!==P.now){cp=doing();earn=earning();cpT=t;frame.p=poseNow?.t;frame.n=P.now;const pn=PLACES[cp[1]];if($('place').textContent!==pn)nowView();if(P.now&&$('timer'))$('timer').textContent=clock(Date.now()-P.now.t);if(day!==dkey(Date.now())){day=dkey(Date.now());back=0;if($('back').hidden)render()}}
+ const k=2*Math.max(1,Math.ceil(cv.clientWidth*(devicePixelRatio||1)/RW/2));if(cv.width!==RW*k){cv.width=RW*k;cv.height=RH*k}g=g0;g.setTransform(k,0,0,k,0,0);scene(P,i=>P.items.includes(i),cp[0],new Date(),cp[1],earn)}
 function show(){window.syncTop?.();$('load').hidden=true;$('app').hidden=$('tabs').hidden=false;render()}
 // Кнопка «Назад» в приложении Android: true, если есть что закрыть
 window.goBack=()=>{if(!$('back').hidden){if($('shX').hidden)return false;close_();return true}if(P&&tab!=='do'){tab='do';render();scrollTo(0,0);return true}return false};

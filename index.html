@@ -36,11 +36,11 @@
 <nav id="tabs" hidden></nav>
 <div id="back" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="top"><h2 id="shT"></h2><button id="shX" type="button">Закрыть</button></div><form id="shB"></form></section></div>
 <div id="toast" role="status"></div>
-<script src="sprites.js?v=11"></script>
-<script src="scenes.js?v=11"></script>
+<script src="sprites.js?v=14"></script>
+<script src="scenes.js?v=14"></script>
 <script src="sound.js?v=11"></script>
 <script src="net.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 <script>
 // Журнал на второй вкладке и расписание дня на шкале времени.
 (()=>{
@@ -572,7 +572,7 @@ setInterval(()=>{if(!document.hidden&&A&&B&&$('back').hidden)later(0)},120000);
 const boot0=boot;boot=async function(d){await boot0(d);if(A)B?later(200):first();else if(P&&!ld(KG))gate();take()};
 })();
 </script>
-<script src="top.js?v=13"></script>
+<script src="top.js?v=14"></script>
 <!-- pwa:start -->
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 <!-- pwa:end -->

@@ -42,7 +42,9 @@ function sprite(l,walk=0,sit=0,o={}){
  arm(hd2[0],-2,s,k);
  // контур
  SC.globalCompositeOperation='source-over';SC.clearRect(0,0,130,130);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])SC.drawImage(PB,a,b);SC.globalCompositeOperation='source-in';SC.fillStyle=OUT;SC.fillRect(0,0,130,130);SC.globalCompositeOperation='source-over';SC.drawImage(PB,0,0);return SB}
+let HEAD=null;
 function person(x,l,dir=1,walk=0,sit=0,y=0,o){
+ if(!o?.npc)HEAD=[x+OX,y+GY-(sit?40:50)];
  const im=sprite(l,walk,sit,o);R(x-(sit?6:8),GY?-.5:0,sit?20*1:16,2,'rgba(25,12,35,.3)');
  g.save();g.imageSmoothingEnabled=false;g.translate(Math.round((x+OX)*2)/2,Math.round((y+GY)*2)/2);g.scale(dir,1);g.drawImage(im,-30,-58,65,65);g.restore()}
 function cat(x,dir,walk){const c='#d98a3d',d='#a85c22',q=(a,y,w,h,k)=>R(dir>0?x+a:x-a-w,y,w,h,k),s=walk?Math.floor(T*8)%2:0;
