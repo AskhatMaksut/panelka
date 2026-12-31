@@ -175,7 +175,7 @@ function link(p,at){const s=S(),a=actP(p);s.run={id:p.id,at};
  if(a){let pl=placeFor(a);if(a.id==='sleep'&&pl!=='home'&&pl!=='clinic')pl='home';s.run.act=a.id;P.now={a:a.id,t:at,pl,plan:p.id}}else if(P.now&&P.now.plan)P.now=null}
 function begin1(id){if(tick())put('profile');const s=S(),p=byId(id);if(!p)return;if(!canDo(p)){deny(p);render();return}
  if(s.run){toast('Сначала заверши начатый план');return}if(P.now){toast('Сначала заверши текущее дело');return}
- link(p,Date.now());poseNow=null;delete p.was;view='';close_();Sound.play('done');save();scrollTo({top:0,behavior:calm?'auto':'smooth'})}
+ ntDrop(id);link(p,Date.now());poseNow=null;delete p.was;view='';close_();Sound.play('done');save();scrollTo({top:0,behavior:calm?'auto':'smooth'})}
 function moveToday(id){const p=byId(id);if(!p||p.daily)return;delete p.day;delete p.was;p.pin=today();view=today();close_();save();
  const x=on()&&slot(id);toast(x?`Перенесено на сегодня: ${hm(x.s)}–${hm(x.e)}`:'Перенесено на сегодня')}
 function finishPlan(id,mins1){if(tick())put('profile');const p=byId(id),s=S();if(!p)return;if(!canDo(p)){deny(p);close_();render();return}
@@ -184,7 +184,7 @@ function finishPlan(id,mins1){if(tick())put('profile');const p=byId(id),s=S();if
  if(run&&!mins1&&el>(a?.u==='h'?840:360)){sheet('Завершить: '+p.t,`<p>Таймер шёл ${dur(el)}. Проверь время.</p><label for="fN">Сколько минут засчитать<input id="fN" inputmode="numeric" value="${Math.min(1440,el)}" required></label><button class="btn cut" style="--c:#2f7d1f">Завершить</button><button type="button" class="link" id="pStop">Отменить без записи</button>`,f=>{const v=Math.round(num(f.fN.value));if(!(v>=1&&v<=1440)){toast('Укажи минуты от 1 до 1440');return}finishPlan(id,v)});
   $('pStop').onclick=()=>{stopRun();close_();save(true)};return}
  const m=run?clamp(mins1||el,1,1440):0,pl=run&&P.now?.plan===id?P.now.pl:a?placeFor(a):'home';
- if(run)stopRun();unslot(id);
+ ntDrop(id);if(run)stopRun();unslot(id);
  if(p.daily){p.last=d;if(p.p0)p.pri=p.p0;delete p.p0;delete p.was;delete p.miss;delete p.pin;byPri()}else P.plans=P.plans.filter(y=>y!==p);
  if(s.on){const b=Math.max(0,n-(m||len(p)));s.done.push({t:p.t,s:b,e:Math.max(n,b+1),br:brk(p)});build(true)}
  put('profile');if(p.daily)toast(`«${p.t}» снова появится завтра`);
@@ -205,7 +205,7 @@ setInterval(()=>{const p=runP();if(!p||document.hidden)return;const c=clock(Date
 // Поля формы
 const durOpts=v=>[...new Set([15,30,45,60,90,120,180,v])].sort((a,b)=>a-b);
 const priChips=v=>chips('pri',Object.entries(PRI).map(([k,[n]])=>[k,n]),v);
-const extra=p=>{const a=actP(p);return[a&&a.n!==p.t?esc(a.n):'',p.daily?'каждый день':''].filter(Boolean)};
+const extra=p=>{const a=actP(p);return[a&&a.n!==p.t?esc(a.n):'',p.daily?'каждый день':'',p.nt!=null&&ntCfg().on?(p.nt<0?'без напоминания':'🔔 '+leadName(p.nt).toLowerCase()):''].filter(Boolean)};
 const info=p=>`<span class="tag" style="--c:${PRI[pri(p)][1]}">${PRI[pri(p)][0]}</span>${p.p0&&p.p0!==pri(p)?` (был ${PRI[p.p0]?.[0].toLowerCase()})`:''}${+p.miss?` · переносов: ${+p.miss}`:''}${extra(p).map(t=>' · '+t).join('')}`;
 function actSel(id,v,add){const o=a=>`<option value="${esc(a.id)}" ${a.id===v?'selected':''}>${esc(a.n)}</option>`,g=(l,arr)=>arr.length?`<optgroup label="${l}">${arr.map(o).join('')}</optgroup>`:'';
  return`<select id="${id}"><option value="">Без занятия</option>${g('Мои занятия',P.acts)}${g('Занятия',ACTS.filter(a=>!P.hide.includes(a.id)))}${g('Другие занятия',ACTS.filter(a=>P.hide.includes(a.id)))}${add?'<option value="+">+ Своё занятие…</option>':''}</select>`}
@@ -225,6 +225,7 @@ function planSheet(id){const p=byId(id),s=on(),x=s&&slot(id);if(!p)return;const 
  ${brIn('fBr',brk(p))}${chips('qb',[0,5,10,15,30].map(n=>[n,n]),brk(p))}
  ${tgl('fD',p.daily)}
  <label for="fDay" id="fDayL" ${p.daily||run?'hidden':''}>Не раньше даты<input type="date" id="fDay" min="${d}" value="${esc(p.day||'')}"></label>
+ ${s?ntSel('fNt',p.nt):''}
  <button class="btn cut" style="--c:#2f7d1f">Сохранить</button><button type="button" class="link" id="pDel">${p.daily?'Убрать ежедневное дело':'Убрать план'}</button>`,f=>{
   const q=byId(id);if(!q){close_();return}
   const act=f.fAct.value,a=actOf(act),m=Math.round(num(f.fN.value)),t=f.fT.value.trim()||a?.n||'';if(!t){toast('Напиши, что сделать');return}if(!(m>=5&&m<=720)){toast('Укажи минуты от 5 до 720');return}
@@ -232,6 +233,7 @@ function planSheet(id){const p=byId(id),s=on(),x=s&&slot(id);if(!p)return;const 
   const ch=v!==pri(q)||m!==len(q);Object.assign(q,{t,m,br});
   if(a)q.act=a.id;else delete q.act;
   if(dl){q.daily=1;delete q.day;delete q.pin}else{delete q.daily;delete q.last;if(nd&&nd>today()){q.day=nd;delete q.pin}else delete q.day}
+  if(f.fNt)ntApply(q,f.fNt.value);
   if(isRun(q)&&S().run.act!==q.act)link(q,S().run.at);
   if(v!==pri(q)){q.pri=v;delete q.p0}if(ch)delete q.was;close_();save();if(on()&&slot(id)){view=slot(id).d;render()}});
  f.addEventListener('chip',e=>{const c=e.target.dataset.chips;if(c==='q')f.fN.value=e.detail;if(c==='qb')f.fBr.value=e.detail});
@@ -239,7 +241,7 @@ function planSheet(id){const p=byId(id),s=on(),x=s&&slot(id);if(!p)return;const 
  const b=(i,fn)=>{const e=f.querySelector(i);if(e)e.onclick=fn};
  b('#pGo',()=>begin1(id));b('#pOk',()=>finishPlan(id));b('#pMv',()=>moveToday(id));b('#pStop',()=>{stopRun();close_();save(true)});
  b('#pSw',()=>{swapId=id;close_();render();toast('Нажми на дело, с которым поменять')});
- b('#pDel',()=>{if(isRun(byId(id)))stopRun();P.plans=P.plans.filter(y=>y.id!==id);unslot(id);close_();save()})}
+ b('#pDel',()=>{ntDrop(id);if(isRun(byId(id)))stopRun();P.plans=P.plans.filter(y=>y.id!==id);unslot(id);close_();save()})}
 const rr=r=>`<div class="rr"><input maxlength="24" value="${esc(r.t)}" aria-label="Название"><input type="time" value="${hm(r.s)}" aria-label="Начало"><input inputmode="numeric" value="${r.m}" aria-label="Минут"><button type="button" data-rx="1" aria-label="Убрать">✕</button></div>`;
 function schSheet(){const s=S();
  const f=sheet('Распорядок дня',`<div class="lab"><span>Планировать начиная с</span>${chips('sd',[[0,'Сегодня'],[1,'Завтра']],s.tmr>today()?1:0)}</div>
@@ -252,6 +254,70 @@ function schSheet(){const s=S();
   Object.assign(s,{on:1,from:a,to:b,rt,tmr:+val(f,'sd')?nextD(today()):''});view='';close_();Sound.play('done');save(true)});
  f.addEventListener('click',e=>{if(e.target.id==='rAdd')$('rrs').insertAdjacentHTML('beforeend',rr({t:'',s:600,m:60}));if(e.target.dataset.rx)e.target.parentNode.remove()});
  const o=f.querySelector('#sOff');if(o)o.onclick=()=>{s.on=0;stopRun();s.slots=[];close_();save()}}
+// Напоминания: в приложении Android их показывает система, в браузере сама страница
+const NT=window.Droid&&Droid.remind?Droid:null,LEADS=[0,5,10,15,30,60];
+const leadName=v=>+v?`За ${dur(+v)}`:'В начале';
+const ntCfg=()=>{const c=S().nt;return{on:!!c?.on,lead:LEADS.includes(+c?.lead)?+c.lead:5,end:c?.end!==0,set:!!c}};
+const ntLead=p=>p.nt==null?ntCfg().lead:+p.nt;
+const ntSel=(id,v)=>{const c=ntCfg();return`<label for="${id}">Напоминание<select id="${id}">${[['',c.on?`Как обычно: ${leadName(c.lead).toLowerCase()}`:'Как обычно'],...LEADS.map(n=>[n,leadName(n)]),[-1,'Не напоминать']].map(([k,n])=>`<option value="${k}" ${String(k)===String(v??'')?'selected':''}>${n}</option>`).join('')}</select></label>`};
+const tsOf=(d,m)=>{const x=new Date(d+'T00:00');x.setHours(0,m,0,0);return x.getTime()};
+function ntList(){const s=S(),c=ntCfg(),now=Date.now(),out=[];if(!c.on)return out;
+ const add=(p,d,a,e)=>{const l=ntLead(p);if(l<0)return;const st=tsOf(d,a);let at=st-l*6e4;
+  if(l&&at<now-6e4&&st>now&&!ntQ.some(o=>o.k===`${p.id}:${d}:${a}`&&o.at===at))at=st;
+  if(at<now-6e5)return;const pre=Math.round((st-at)/6e4),ac=actP(p);
+  out.push({k:`${p.id}:${d}:${p.was&&d===today()?'r':a}`,id:p.id,at,t:pre?`Через ${dur(pre)}: ${p.t}`:`Пора начать: ${p.t}`,b:`${hm(a)}–${hm(e)} · ${PRI[pri(p)][0]} приоритет${ac&&ac.n!==p.t?' · '+ac.n:''}`})};
+ const r=s.run&&byId(s.run.id);
+ if(r&&c.end&&ntLead(r)>=0){const at=s.run.at+len(r)*6e4;if(at>now-6e5)out.push({k:`${r.id}:end:${s.run.at}`,id:r.id,at,t:`Время вышло: ${r.t}`,b:`Прошло ${dur(len(r))}. Заверши дело, чтобы засчитать его.`})}
+ if(s.on){for(const x of order()){const p=byId(x.id);if(p&&!isRun(p))add(p,x.d,x.s,x.e)}
+  // Ежедневные дела на неделю вперёд, даже если приложение не открывали
+  const dl=P.plans.filter(p=>p.daily).sort((a,b)=>(a.p0||pri(a))-(b.p0||pri(b)));let d=today();
+  if(dl.length)for(let i=0;i<7;i++){d=nextD(d);const occ=[...rtOn(),...s.slots.filter(x=>x.d===d).map(x=>({s:x.s,e:x.e+(byId(x.id)?brk(byId(x.id)):0)}))];let t=s.from;
+   for(const p of dl){const x=slot(p.id);if(x&&x.d>=d)continue;const a=free(occ,t,len(p));if(a+len(p)>s.to)break;add(p,d,a,a+len(p));t=a+len(p)+brk(p)}}}
+ return out.sort((a,b)=>a.at-b.at).slice(0,200)}
+let ntSent='',ntQ=[],ntWait=false;
+const webNt=()=>!NT&&!window.Droid&&'Notification' in window;
+const ntOk=()=>NT?!!NT.canNotify():webNt()?Notification.permission==='granted':true;
+function ntSync(){if(!P)return;ntWas=ntOk();const c=ntCfg();ntQ=ntList();if(!NT)return;const j=JSON.stringify(ntQ)+(c.on?'1':'0');if(j===ntSent)return;ntSent=j;try{NT.remind(JSON.stringify(ntQ),c.on)}catch(e){}}
+const ntDrop=id=>{try{NT?.unremind(id)}catch(e){}const b=$('ntB');if(b&&b.dataset.id===id)b.remove()};
+function ntSet(o){const c={...ntCfg(),...o};S().nt={on:c.on?1:0,lead:c.lead,end:c.end?1:0};put('profile');ntSync()}
+function ntEnable(){ntSet({on:1});if(ntOk()){toast('Напоминания включены');return}
+ ntWait=true;if(NT)NT.askNotify();else Promise.resolve(Notification.requestPermission()).then(ntBack,ntBack)}
+let ntWas=null;
+function ntBack(r){if(!P||$('app').hidden)return;if(NT&&r!==1&&ntOk()===ntWas)return;ntWas=ntOk();if(ntWait){ntWait=false;toast(ntOk()?'Напоминания включены':NT?'Уведомления запрещены в настройках телефона':'Напоминания будут только внутри страницы')}
+ ntSent='';ntSync();if($('ntF'))ntSheet();if(tab==='do'&&!document.activeElement?.closest('#pf'))render0()}
+window.ntBack=ntBack;
+const ntApply=(p,v)=>{if(v===''||v==null){delete p.nt;return}p.nt=+v;if(p.nt>=0&&!ntCfg().on)ntEnable()};
+function ntBanner(o){$('ntB')?.remove();const b=document.createElement('div');b.id='ntB';b.dataset.id=o.id;b.setAttribute('role','alert');
+ b.innerHTML=`<div><b>🔔 ${esc(o.t)}</b><small>${esc(o.b)}</small></div><button type="button" aria-label="Закрыть">✕</button>`;
+ b.onclick=e=>{b.remove();if(!e.target.closest('button')&&byId(o.id)&&$('back').hidden){tab='do';view='';render();planSheet(o.id)}};
+ document.body.append(b);setTimeout(()=>b.remove(),20000);Sound.play('level')}
+function ntShow(o){if(NT){NT.testNotify(o.t,o.b);return}
+ if(webNt()&&Notification.permission==='granted'){const op={body:o.b,tag:o.id,icon:'icons/192.png'};
+  (navigator.serviceWorker?navigator.serviceWorker.getRegistration():Promise.resolve()).then(r=>{if(r)return r.showNotification(o.t,op);const n=new Notification(o.t,op);n.onclick=()=>{focus();n.close()}}).catch(()=>{})}
+ if(!document.hidden)ntBanner(o)}
+function ntTick(){if(NT||!P||!ntQ.length)return;const now=Date.now();let seen;try{seen=JSON.parse(localStorage.getItem('my-life-nt'))||{}}catch(e){seen={}}
+ let ch=false;for(const k in seen)if(now-seen[k]>3*864e5){delete seen[k];ch=true}
+ for(const o of ntQ)if(o.at<=now&&now-o.at<12e4&&!seen[o.k]){seen[o.k]=now;ch=true;ntShow(o)}
+ if(ch)try{localStorage.setItem('my-life-nt',JSON.stringify(seen))}catch(e){}}
+setInterval(ntTick,5000);
+function ntSheet(){const c=ntCfg(),nx=ntList().find(o=>o.at>Date.now()),bad=c.on&&!ntOk();
+ const f=sheet('Напоминания',`<label class="tgl" id="ntF" for="ntOn"><input type="checkbox" role="switch" id="ntOn" ${c.on?'checked':''}>Напоминать о делах</label>
+ ${bad?`<p class="chg">${NT?'Телефон запретил уведомления для приложения.':'Браузер не разрешил уведомления, напоминания видны только на странице.'}</p>${NT?'<button type="button" class="btn cut" style="--c:#1f7fa8" id="ntAsk">Разрешить уведомления</button>':''}`:''}
+ <div class="lab"><span>Когда напоминать</span>${chips('lead',LEADS.map(n=>[n,leadName(n)]),c.lead)}</div>
+ <label class="tgl" for="ntEnd"><input type="checkbox" role="switch" id="ntEnd" ${c.end?'checked':''}>Сообщать, когда время начатого дела вышло</label>
+ <p class="note">${NT?'Уведомления приходят, даже когда приложение закрыто.':'В браузере напоминания приходят, только пока страница открыта.'} Для отдельного дела время можно поменять в его настройках.</p>
+ ${c.on?`<p>${nx?`Ближайшее: <b>${esc(nx.t)}</b>, ${dName(dkey(nx.at)).toLowerCase()} в ${hm(minOf(nx.at))}`:'Ближайших напоминаний нет.'}</p><button type="button" class="btn cut" style="--c:#5a2fd0" id="ntT">Проверить уведомление</button>`:''}
+ <button class="btn cut" style="--c:#2f7d1f">Готово</button>`,()=>{close_();render()});
+ f.ntOn.onchange=()=>{if(f.ntOn.checked)ntEnable();else ntSet({on:0});render0();ntSheet()};
+ f.ntEnd.onchange=()=>{ntSet({end:f.ntEnd.checked});ntSheet()};
+ f.addEventListener('chip',e=>{ntSet({lead:+e.detail});ntSheet()});
+ if($('ntAsk'))$('ntAsk').onclick=()=>{ntWait=true;NT.askNotify()};
+ if($('ntT'))$('ntT').onclick=()=>ntShow({id:'test',t:'Пора начать: проверка',b:'Так будут выглядеть напоминания'})}
+const ntPromo=()=>ntCfg().set?'':'<div class="card nx" style="--c:#5a2fd0;margin-bottom:8px"><div><b>🔔 Напоминать о делах?</b><br><small>Уведомление придёт за 5 минут до начала.</small></div><div class="acts"><button type="button" class="btn cut" style="--c:#5a2fd0" data-nt="on">Включить</button><button type="button" class="btn cut" style="--c:#6b5f70" data-nt="off">Не надо</button></div></div>';
+const st3=document.createElement('style');
+st3.textContent='#ntB{position:fixed;z-index:6;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;gap:8px;align-items:center;background:#fff;border:4px solid var(--vi);box-shadow:0 6px 0 rgba(0,0,0,.25);padding:10px 6px 10px 12px;cursor:pointer}#ntB div{flex:1}#ntB small{display:block;color:var(--dim)}#ntB button{background:none;width:44px;flex:none}';
+document.head.append(st3);
+if(NT)setTimeout(()=>{if(!P)try{NT.remind('[]',false)}catch(e){}},3000);
 const PX=1.5;
 const actBtns=(p,short1)=>{const id=esc(p.id),run=isRun(p);
  if(canDo(p))return`${run?'':`<button type="button" class="btn cut" style="--c:#5a2fd0" data-beg="${id}">${short1?'▶':'Начать'}</button>`}<button type="button" class="btn cut" style="--c:#2f7d1f" data-fin="${id}">${run?'Завершить':short1?'✓':'Готово'}</button>`;
@@ -281,7 +347,7 @@ function timeline(s,d){const xs=order().filter(x=>x.d===d&&byId(x.id)),dn=d===to
 function plansView(){const s=on();let h;
  if(s){const o=order(),days=[...new Set([today(),nextD(today()),...o.map(x=>x.d)])].sort().slice(0,8);
   if(!days.includes(view))view=o.length&&o[0].d>today()&&!s.done.length?o[0].d:today();
-  h=`<h3 id="schT">График дня</h3><div class="chips" style="margin-bottom:8px">${days.map(d=>`<button type="button" data-vd="${d}" aria-pressed="${d===view}">${dName(d)}</button>`).join('')}<button type="button" data-sch="1">⚙ Распорядок</button></div>
+  h=`<h3 id="schT">График дня</h3><div class="chips" style="margin-bottom:8px">${days.map(d=>`<button type="button" data-vd="${d}" aria-pressed="${d===view}">${dName(d)}</button>`).join('')}<button type="button" data-sch="1">⚙ Распорядок</button><button type="button" data-nt="set">🔔 ${ntCfg().on&&ntOk()?'Напоминания':'Напоминания: выкл.'}</button></div>${ntPromo()}
   ${swapId?`<p class="card empty">Нажми на дело, с которым поменять «${esc(byId(swapId)?.t||'')}». <button type="button" class="link" data-nosw="1">Отмена</button></p>`:nowCard(s)}
   ${view!==today()&&o.some(x=>x.d===view)?'<p class="note" style="margin-top:8px">Выполнять можно только сегодняшние дела. Чтобы сделать разовое дело сейчас, нажми на него и перенеси на сегодня.</p>':o.length?'<p class="note" style="margin-top:8px">Нажми на дело, чтобы изменить. Перетащи за ⠿ на другое дело, чтобы поменять их местами.</p>':''}${timeline(s,view)}`}
  else h=`<h3>Планы</h3><div class="list">${P.plans.map(p=>`<div class="sl card" style="--c:${PRI[pri(p)][1]}"><div><b>${esc(p.t)}</b><small>${info(p)} · ${dur(len(p))}${fromD(p)>today()?' · '+dName(fromD(p)).toLowerCase():''}</small></div>${actBtns(p,true)}<button type="button" class="link" data-ed="${esc(p.id)}">Изменить</button></div>${brk(p)?`<div class="sl brl">☕ Перерыв ${brk(p)} мин</div>`:''}`).join('')}<button type="button" class="btn cut" style="--c:#5a2fd0" data-sch="1">Включить график</button></div>`;
@@ -291,10 +357,11 @@ const form=()=>`<form id="pf" class="card pf"><input id="pt" maxlength="80" plac
  <div class="two"><label for="pm">Длительность<select id="pm">${durOpts(draft.m).map(n=>`<option value="${n}" ${n===draft.m?'selected':''}>${dur(n)}</option>`).join('')}</select></label>${brIn('pb',draft.br)}</div>
  <span class="note">0 минут — без перерыва</span>${tgl('pr',draft.daily)}
  <label for="pday" id="pdayL" ${draft.daily?'hidden':''}>Когда<select id="pday">${[['','Как можно раньше'],['t','Обязательно сегодня'],['n','Не раньше завтра']].map(([k,n])=>`<option value="${k}" ${k===draft.day?'selected':''}>${n}</option>`).join('')}</select></label>
+ ${on()?ntSel('pnt',draft.nt):''}
  <button class="btn cut" style="--c:#2f8a6a">Добавить в график</button></form>`;
 VIEW.do=()=>{let h=doV(),i=h.indexOf('<h3>Планы</h3>'),j=h.indexOf('<h3 id="dayT">');if(i<0||j<0)return h;let v=plansView();
  if(on()){const fm=form();v=v.replace(fm,()=>'').replace('</h3>',()=>`</h3>${fm}<div style="height:10px"></div>`)}return v+h.slice(j)+h.slice(0,i)};
-render=function(){if(tick())put('profile');render0()};
+render=function(){if(tick())put('profile');render0();ntSync()};
 let mark='';
 const check=()=>{if(!P||$('app').hidden||drag)return;
  if(tick()){put('profile');render();return}const s=on();if(!s)return;
@@ -307,17 +374,19 @@ $('app').addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDef
  draft={pri:+val(e.target,'pri')||2,m:+$('pm').value||45,br,act:'',daily:0,day:''};
  const p={id:uid(),t,pri:draft.pri,m:draft.m,br};if(a)p.act=a.id;
  if(dl)p.daily=1;else if(dd==='t')p.pin=today();else if(dd==='n')p.day=nextD(today());
+ if($('pnt'))ntApply(p,$('pnt').value);
  P.plans.push(p);byPri();$('pt').value='';
  const s=on();if(s){build();view=slot(p.id)?.d||''}put('profile');render();const x=s&&slot(p.id);if(x)toast(`${dName(x.d)}: ${hm(x.s)}–${hm(x.e)}`)},true);
 $('view').addEventListener('chip',e=>{if(e.target.closest('#pf'))draft.pri=+e.detail});
 $('view').addEventListener('input',e=>{if(e.target.id==='pb'){const v=Math.round(num(e.target.value));if(v>=0&&v<=240)draft.br=v}});
 $('view').addEventListener('change',e=>{const t=e.target;
- if(t.id==='pm')draft.m=+t.value;if(t.id==='pday')draft.day=t.value;if(t.id==='pr'){draft.daily=t.checked?1:0;$('pdayL').hidden=t.checked}
+ if(t.id==='pnt')draft.nt=t.value;if(t.id==='pm')draft.m=+t.value;if(t.id==='pday')draft.day=t.value;if(t.id==='pr'){draft.daily=t.checked?1:0;$('pdayL').hidden=t.checked}
  if(t.id==='pa'){if(t.value!=='+'){draft.act=t.value;return}t.value=draft.act;const n0=P.acts.length;newAct();const f=$('shB'),go=f.onsubmit;
   f.onsubmit=ev=>{go(ev);if(P.acts.length>n0){draft.act=P.acts[P.acts.length-1].id;render()}}}});
 $('view').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
  if(swapId&&(d.ed||d.fin)){const a=swapId;swapId='';d.ed!==a&&d.fin!==a?swap(a,d.ed||d.fin):render();return}
  if(d.fin)finishPlan(d.fin);else if(d.beg)begin1(d.beg);else if(d.mv)moveToday(d.mv);else if(d.ed)planSheet(d.ed);else if(d.sch)schSheet();
+ else if(d.nt){if(d.nt==='set')ntSheet();else{d.nt==='on'?ntEnable():ntSet({on:0});render()}}
  else if(d.vd){view=d.vd;render()}else if(d.nosw){swapId='';render()}
  else if(d.j){jmode=d.j;back=0;render()}});
 const shift=()=>{drag.el.style.transform=`translateY(${drag.cy+scrollY-drag.y}px)`};

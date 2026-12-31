@@ -57,6 +57,29 @@ public class MainActivity extends Activity {
         } catch (Exception e) { pending = null; }
     }
 
+    void askNotify() {
+        String perm = "android.permission.POST_NOTIFICATIONS";
+        SharedPreferences p = Reminders.prefs(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && (!p.getBoolean("asked", false) || shouldShowRequestPermissionRationale(perm))) {
+            p.edit().putBoolean("asked", true).apply();
+            requestPermissions(new String[]{perm}, 7);
+            return;
+        }
+        if (Reminders.allowed(this)) { notifyBack(); return; }
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (RuntimeException e) { notifyBack(); }
+    }
+
+    void notifyBack() { web.evaluateJavascript("window.ntBack&&ntBack(1)", null); }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 7) notifyBack();
+    }
+
     synchronized String take() { String t = pending; pending = null; return t; }
 
     @Override
@@ -108,6 +131,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.ntBack&&ntBack()", null);
     }
 
     @Override
@@ -138,6 +162,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String take() { return ((MainActivity) context).take(); }
+
+        @JavascriptInterface
+        public void remind(String json, boolean on) { Reminders.set(context.getApplicationContext(), json, on); }
+
+        @JavascriptInterface
+        public void unremind(String id) { if (id != null) Reminders.drop(context.getApplicationContext(), id); }
+
+        @JavascriptInterface
+        public boolean canNotify() { return Reminders.allowed(context); }
+
+        @JavascriptInterface
+        public void askNotify() {
+            final MainActivity a = (MainActivity) context;
+            a.runOnUiThread(new Runnable() { @Override public void run() { a.askNotify(); } });
+        }
+
+        @JavascriptInterface
+        public void testNotify(String t, String b) { Reminders.show(context.getApplicationContext(), "test", t, b); }
 
         @JavascriptInterface
         public boolean copy(String text) {
