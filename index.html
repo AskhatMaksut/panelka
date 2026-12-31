@@ -97,6 +97,7 @@ st2.textContent=`
 .tgl input:checked{background:#54b030}.tgl input:checked:after{left:24px;background:#fff}
 .sl{flex-wrap:wrap}.sl>div{min-width:140px}.sl.brl{border-left-color:#7cc2a6;background:#e3f6ed;color:#1d5e47;padding:6px 10px 10px;margin-left:16px;font-size:14px}
 .nx .tm{font:700 26px/1 var(--px);color:var(--vi)}`;
+st2.textContent+=`.pk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:3px solid #2b2230;border-left:10px solid var(--c);padding:8px 10px;cursor:pointer}.pk img{box-sizing:border-box;width:36px;height:36px;padding:6px;background:var(--c);image-rendering:pixelated;flex:none}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;color:#6b5f70;font-size:14px}.pk i{font-style:normal;color:#fff;background:#5a2fd0;padding:6px 12px}`;
 document.head.append(st2);
 const RT=()=>[{t:'Завтрак',s:510,m:30},{t:'Обед',s:780,m:60},{t:'Ужин',s:1140,m:45}];
 function S(){let s=P.sch;if(!s||typeof s!=='object')s=P.sch={on:1};
@@ -229,6 +230,13 @@ nowView=function(){nowView0();const p=runP();if(!p)return;const r=P.sch.run;
  const q=$('now').querySelector('.quick');if(q)q.remove();
  $('now').insertAdjacentHTML('afterbegin',`<div class="run card"><span class="ic" style="--c:${PV(p)[1]}"><img src="${ico('check')}" alt=""></span><div><b>${esc(p.t)}</b><small>По плану, с ${hm(minOf(r.at))}</small></div><strong id="timer">${clock(Date.now()-r.at)}</strong><button type="button" class="btn cut" style="--c:#c22a20" data-n="finish">Завершить</button></div>`)};
 setInterval(()=>{const p=runP();if(!p||document.hidden)return;const c=clock(Date.now()-P.sch.run.at);for(const e of document.querySelectorAll('.tm'))e.textContent=c;if(!P.now&&$('timer'))$('timer').textContent=c},1000);
+// «Начать дело»: сначала сегодняшние дела из графика
+const pick0=pickAct;
+pickAct=function(){if(tick())put('profile');pick0();const s=on(),d=today();
+ const L1=s?[...order().filter(x=>x.d===d&&byId(x.id)).map(x=>[byId(x.id),`${hm(x.s)}–${hm(x.e)}`]),...cutOn(d).map(p=>[p,`не поместилось, ${dur(len(p))}`])]:P.plans.filter(canDo).map(p=>[p,dur(len(p))]);
+ if(!L1.length)return;const f=$('shB');
+ f.insertAdjacentHTML('afterbegin',`<div class="lab"><span>Из графика на сегодня</span><div class="list">${L1.map(([p,w])=>{const a=actP(p);return`<button type="button" class="pk" data-pk="${esc(p.id)}" style="--c:${PV(p)[1]}"><img src="${ico(a?a.i:'check')}" alt=""><span><b>${esc(p.t)}</b><small>${[w,a&&a.n!==p.t?esc(a.n):'',fix(p)?'':PV(p)[0]].filter(Boolean).join(' · ')}</small></span><i aria-hidden="true">▶</i></button>`}).join('')}</div></div><div class="lab"><span>Другие дела</span></div>`);
+ f.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b){close_();begin1(b.dataset.pk)}})};
 // Поля формы
 const durOpts=v=>[...new Set([15,30,45,60,90,120,180,v])].sort((a,b)=>a-b);
 const priChips=v=>noP()?'':chips('pri',[...Object.entries(PRI).map(([k,[n]])=>[k,n]),[0,'Без приоритета']],v)+`<p class="note ph" ${+v===0?'':'hidden'}>Дело остаётся на своём месте в очереди и само местами не меняется. Время сдвигается вместе со всем графиком.</p>`;
