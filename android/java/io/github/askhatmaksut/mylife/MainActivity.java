@@ -4,7 +4,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
@@ -12,9 +16,54 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.security.SecureRandom;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
 /** Показывает игру из файлов приложения. Интернет нужен только для топа игроков. */
 public class MainActivity extends Activity {
     private WebView web;
+    private String pending;
+    private static final int B64 = Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING;
+
+    private SharedPreferences prefs() { return getSharedPreferences("auth", MODE_PRIVATE); }
+
+    private static String rnd(int n) { byte[] b = new byte[n]; new SecureRandom().nextBytes(b); return Base64.encodeToString(b, B64); }
+
+    // Google не разрешает вход внутри WebView, поэтому вход идёт в браузере
+    void openLogin() {
+        String k = rnd(32), s = rnd(16);
+        prefs().edit().putString("k", k).putString("s", s).putLong("t", System.currentTimeMillis()).apply();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://askhatmaksut.github.io/panelka/login.html#k=" + k + "&s=" + s)));
+        } catch (RuntimeException e) { prefs().edit().clear().apply(); }
+    }
+
+    private void receive(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"mylifeauth".equals(u.getScheme())) return;
+        i.setData(null);
+        SharedPreferences p = prefs();
+        try {
+            String s = p.getString("s", null);
+            if (s == null || !s.equals(u.getQueryParameter("s")) || System.currentTimeMillis() - p.getLong("t", 0) > 900000) return;
+            byte[] all = Base64.decode(u.getQueryParameter("d"), B64);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(Base64.decode(p.getString("k", ""), B64), "AES"), new GCMParameterSpec(128, all, 0, 12));
+            pending = new String(c.doFinal(all, 12, all.length - 12), "UTF-8");
+            p.edit().clear().apply();
+            web.evaluateJavascript("window.accBack&&accBack()", null);
+        } catch (Exception e) { pending = null; }
+    }
+
+    synchronized String take() { String t = pending; pending = null; return t; }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        receive(i);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -36,6 +85,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this), "Droid");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        receive(getIntent());
     }
 
     @Override
@@ -75,14 +125,21 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void login() {
+            final MainActivity a = (MainActivity) context;
+            a.runOnUiThread(new Runnable() { @Override public void run() { a.openLogin(); } });
+        }
+
+        @JavascriptInterface
+        public String take() { return ((MainActivity) context).take(); }
+
+        @JavascriptInterface
         public boolean copy(String text) {
             try {
                 ClipboardManager m = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
                 m.setPrimaryClip(ClipData.newPlainText("Моя жизнь", text));
                 return true;
-            } catch (RuntimeException e) {
-                return false; // слишком большой текст: страница покажет его для ручного копирования
-            }
+            } catch (RuntimeException e) { return false; } // слишком большой текст: страница покажет его для ручного копирования
         }
     }
 }

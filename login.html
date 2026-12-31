@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Вход в «Мою жизнь»</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+<style>main{max-width:420px;margin:40px auto;padding:0 14px}main .card{display:grid;gap:14px;padding:20px 18px 24px}a.btn{text-align:center;text-decoration:none;font:700 22px var(--px)}</style></head>
+<body><main><div class="card"><h2>Вход через Google</h2><p id="m">Загружаю…</p>
+<button id="go" class="btn cut" style="--c:#1a5fd0" hidden>Войти через Google</button>
+<a id="back" class="btn cut" style="--c:#2f7d1f" hidden>Вернуться в приложение</a></div></main>
+<script>
+const $=i=>document.getElementById(i),m=t=>$('m').textContent=t,q=new URLSearchParams(location.hash.slice(1)),k=q.get('k')||'',s=q.get('s')||'';
+const un=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const load=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.append(e)});
+async function seal(o){const key=await crypto.subtle.importKey('raw',un(k),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(o)))),all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);return b64(all)}
+(async()=>{
+ if(!/^[\w-]{43}$/.test(k)||!/^[\w-]{16,64}$/.test(s)){m('Открой эту страницу кнопкой «Войти через Google» в приложении.');return}
+ history.replaceState(null,'',location.pathname);
+ try{const u='https://www.gstatic.com/firebasejs/12.6.0/';await load(u+'firebase-app-compat.js');await load(u+'firebase-auth-compat.js');
+  firebase.initializeApp({apiKey:'AIzaSyAzC84_NGZL6pTUkUJF_OhLO8AapqgruKQ',authDomain:'panelka-9fb41.firebaseapp.com',projectId:'panelka-9fb41'});
+  const a=firebase.auth();await a.setPersistence(firebase.auth.Auth.Persistence.NONE);
+  m('Войди, чтобы хранить записи приложения «Моя жизнь» в облаке. Продолжай, только если сам нажал «Войти» в приложении.');$('go').hidden=false;
+  $('go').onclick=async()=>{try{const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});
+   const u=(await a.signInWithPopup(g)).user,d=await seal({rt:u.refreshToken,id:u.uid,mail:u.email||''});a.signOut().catch(()=>{});
+   $('go').hidden=true;m(`Вход выполнен: ${u.email||'Google'}. Вернись в приложение.`);
+   $('back').href=`intent://auth?s=${s}&d=${d}#Intent;scheme=mylifeauth;package=io.github.askhatmaksut.mylife;end`;$('back').hidden=false}
+  catch(e){const c=e.code||'';if(/popup-closed|cancelled-popup/.test(c))return;m(/operation-not-allowed|configuration-not-found/.test(c)?'Вход через Google ещё не включён в Firebase.':/unauthorized-domain/.test(c)?'Сайт не добавлен в разрешённые домены Firebase.':/popup-blocked/.test(c)?'Браузер закрыл окно входа. Нажми ещё раз.':'Не получилось войти. Попробуй ещё раз.')}}
+ }catch(e){m('Не получилось загрузить вход. Проверь интернет.')}})();
+</script></body></html>
