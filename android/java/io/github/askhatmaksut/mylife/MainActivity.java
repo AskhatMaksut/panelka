@@ -131,6 +131,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void open(String url) {
+            if (url == null || !url.startsWith("https://console.firebase.google.com/")) return;
+            try { context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (RuntimeException e) { }
+        }
+
+        @JavascriptInterface
         public String take() { return ((MainActivity) context).take(); }
 
         @JavascriptInterface
