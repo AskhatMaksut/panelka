@@ -233,7 +233,20 @@ $('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.
  else if(d.buy&&!P.items.includes(d.buy)&&starSum()>=SHOP[d.buy][1]){P.items.push(d.buy);put('profile');render();Sound.play('buy');toast(SHOP[d.buy][0]+': теперь в комнате')}};
 $('view').addEventListener('submit',e=>{e.preventDefault();const t=$('pt').value.trim();if(!t)return;P.plans.push({id:uid(),t});$('pt').value='';put('profile');render();$('pt').focus()});
 const sndUi=()=>{for(const b of $('snd').children){const k=b.dataset.k,n=k==='music'?'Музыка':'Звуки';b.setAttribute('aria-pressed',Sound.on[k]);b.setAttribute('aria-label',n);b.title=`${n}: ${Sound.on[k]?'включено':'выключено'}`;b.innerHTML=`<img src="${ico(k==='music'?'music':'sound')}" alt="">`}};sndUi();
-$('snd').onclick=e=>{const b=e.target.closest('button');if(b){Sound.toggle(b.dataset.k);sndUi()}};
+async function musicSheet(){await Sound.ready;const o=Sound.own(),cur=Sound.on.music?Sound.track():'off';
+ const f=sheet('Музыка',`<div class="lab"><span>Мелодия</span>${chips('tr',[['calm','Спокойная'],['fun','Бодрая'],...(o?[['own','♪ '+o]]:[]),['off','Выключить']],cur)}</div>
+ <label for="mV">Громкость<input type="range" id="mV" min="5" max="100" step="5" value="${+Sound.on.vol||50}"></label>
+ <input type="file" id="mF" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden>
+ <button type="button" class="btn cut" style="--c:#5a2fd0" id="mL">${o?'Выбрать другой файл':'Выбрать свою мелодию'}</button>
+ <p class="note">Подойдёт MP3 или другой аудиофайл до 30 МБ. Он хранится только на этом устройстве и играет по кругу.</p>
+ ${o?'<button type="button" class="link" id="mD">Убрать свою мелодию</button>':''}<button class="btn cut" style="--c:#2f7d1f">Готово</button>`,()=>close_());
+ f.addEventListener('chip',e=>{if(e.detail==='off'){if(Sound.on.music)Sound.toggle('music')}else Sound.set(e.detail);sndUi()});
+ f.mV.oninput=()=>Sound.volume(+f.mV.value);
+ $('mL').onclick=()=>f.mF.click();
+ f.mF.onchange=async()=>{const x=f.mF.files[0];if(!x)return;if(x.size>30*1048576){toast('Файл больше 30 МБ');return}
+  try{const kept=await Sound.load(x);sndUi();musicSheet();toast(kept?'Мелодия добавлена':'Мелодия играет, но сохранить её не удалось')}catch(e){toast('Не получилось открыть этот файл')}};
+ if($('mD'))$('mD').onclick=async()=>{await Sound.forget();musicSheet()}}
+$('snd').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k==='music'){musicSheet();return}Sound.toggle(b.dataset.k);sndUi()};
 $('view').addEventListener('change',e=>{if(e.target.id==='dp'&&e.target.value){const y=scrollY;back=Math.max(0,daysTo(e.target.value));render();scrollTo(0,y)}});
 $('who').onclick=settings;$('goal').onclick=goalSheet;
 $('tabs').innerHTML=TABS.map(([k,n,i,c])=>`<button type="button" data-t="${k}" style="--c:${c}"><img src="${ico(i)}" alt="">${n}</button>`).join('');

@@ -25,6 +25,7 @@ import javax.crypto.spec.SecretKeySpec;
 public class MainActivity extends Activity {
     private WebView web;
     private String pending;
+    private ValueCallback<Uri[]> chooser;
     private static final int B64 = Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING;
 
     private SharedPreferences prefs() { return getSharedPreferences("auth", MODE_PRIVATE); }
@@ -99,7 +100,16 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setAllowContentAccess(false);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
-        web.setWebChromeClient(new android.webkit.WebChromeClient());
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
+                try { startActivityForResult(i, 77); } catch (RuntimeException e) { chooser = null; return false; }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -123,7 +133,17 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 77 || chooser == null) return;
+        Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+        chooser.onReceiveValue(u != null && "content".equals(u.getScheme()) ? new Uri[]{u} : null);
+        chooser = null;
+    }
+
+    @Override
     protected void onPause() {
+        web.evaluateJavascript("window.sndBg&&sndBg(true)", null);
         web.onPause();
         super.onPause();
     }
@@ -132,7 +152,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
-        web.evaluateJavascript("window.ntBack&&ntBack()", null);
+        web.evaluateJavascript("window.sndBg&&sndBg(false);window.ntBack&&ntBack()", null);
     }
 
     @Override
