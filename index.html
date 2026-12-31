@@ -153,7 +153,7 @@ function plansView(){const s=S();
  <form id="pf" class="card pf"><input id="pt" maxlength="80" placeholder="Что нужно сделать" aria-label="Новый план">${priChips(draft.pri)}
  <div class="row"><select id="pm" aria-label="Длительность">${durOpts(draft.m).map(n=>`<option value="${n}" ${n===draft.m?'selected':''}>${dur(n)}</option>`).join('')}</select><button class="btn cut" style="--c:#2f8a6a">Добавить</button></div></form>
  ${!s&&P.plans.length?'<button type="button" class="btn cut" style="--c:#5a2fd0" data-sch="1">Составить график на день</button>':''}</div>`}
-VIEW.do=()=>{const h=doV(),i=h.indexOf('<h3>Планы</h3>'),j=h.indexOf('<h3 id="dayT">');return i<0||j<0?h:h.slice(0,i)+plansView()+h.slice(j)};
+VIEW.do=()=>{const h=doV(),i=h.indexOf('<h3>Планы</h3>'),j=h.indexOf('<h3 id="dayT">');return i<0||j<0?h:plansView()+h.slice(j)+h.slice(0,i)};
 
 render=function(){if(tick())put('profile');render0()};
 let mark='';
