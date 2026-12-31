@@ -32,6 +32,6 @@ jobs:
           [ -n "$V" ]
           F="my-life-$V.ipa"; mv out/my-life-unsigned.ipa "$F"; ls -l "$F"
           if ! gh release view "v$V" >/dev/null 2>&1; then
-            gh release create "v$V" --target "$SHA" --title "Моя жизнь $V" --notes "Файл для iPhone без подписи. Ставится с компьютера через Sideloadly со своим Apple ID, бесплатная подпись действует 7 дней. Без компьютера: откройте https://askhatmaksut.github.io/panelka/ в Safari и выберите «Поделиться» → «На экран „Домой“»."
+            gh release create "v$V" --target "$SHA" --title "Моя жизнь $V" --notes "Новый график дня: дела подряд по приоритету, перерывы, ежедневные дела, выбор дня, напоминания, лимиты опыта, выбор музыки и обновлённый персонаж. Файл для iPhone без подписи. Ставится с компьютера через Sideloadly со своим Apple ID, бесплатная подпись действует 7 дней. Без компьютера: откройте https://askhatmaksut.github.io/panelka/ в Safari и выберите «Поделиться» → «На экран „Домой“»."
           fi
           gh release upload "v$V" "$F" --clobber
