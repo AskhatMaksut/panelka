@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setAllowContentAccess(false);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        web.setWebChromeClient(new android.webkit.WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
