@@ -24,5 +24,16 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == id && ok(request.resource.data);
       allow delete: if request.auth != null && request.auth.uid == id;
     }
+    // Личные записи: читает и меняет только владелец аккаунта Google
+    match /saves/{uid}/parts/{part} {
+      function own() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      allow read, delete: if own();
+      allow create, update: if own() && part.size() <= 20
+        && request.resource.data.keys().hasOnly(['j'])
+        && request.resource.data.j is string && request.resource.data.j.size() <= 900000;
+    }
   }
 }
