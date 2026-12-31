@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}"; export KEYPASS
 B=build; rm -rf $B; mkdir -p $B/assets $B/classes
+for f in ../default-music.mp3 ../default-music.txt; do if [ -f "$f" ]; then cp "$f" $B/assets/; fi; done
 cp ../sprites.js ../scenes.js ../sound.js ../net.js ../app.js ../top.js $B/assets/
 cat ../fonts.css ../style.css > $B/assets/style.css
 sed -e '/fonts.css/d' -e '/pwa:start/,/pwa:end/d' -e 's/?v=[0-9]*"/"/' ../index.html > $B/assets/index.html

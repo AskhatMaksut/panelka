@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', '*.js', '*.css', 'index.html', '.github/workflows/ios.yml']
+    paths: ['ios/**', '*.js', '*.css', 'index.html', 'default-music.*', '.github/workflows/ios.yml']
 concurrency:
   group: ios
   cancel-in-progress: true

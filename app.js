@@ -233,8 +233,9 @@ $('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.
  else if(d.buy&&!P.items.includes(d.buy)&&starSum()>=SHOP[d.buy][1]){P.items.push(d.buy);put('profile');render();Sound.play('buy');toast(SHOP[d.buy][0]+': теперь в комнате')}};
 $('view').addEventListener('submit',e=>{e.preventDefault();const t=$('pt').value.trim();if(!t)return;P.plans.push({id:uid(),t});$('pt').value='';put('profile');render();$('pt').focus()});
 const sndUi=()=>{for(const b of $('snd').children){const k=b.dataset.k,n=k==='music'?'Музыка':'Звуки';b.setAttribute('aria-pressed',Sound.on[k]);b.setAttribute('aria-label',n);b.title=`${n}: ${Sound.on[k]?'включено':'выключено'}`;b.innerHTML=`<img src="${ico(k==='music'?'music':'sound')}" alt="">`}};sndUi();
-async function musicSheet(){await Sound.ready;const o=Sound.own(),cur=Sound.on.music?Sound.track():'off';
- const f=sheet('Музыка',`<div class="lab"><span>Мелодия</span>${chips('tr',[['calm','Спокойная'],['fun','Бодрая'],...(o?[['own','♪ '+o]]:[]),['off','Выключить']],cur)}</div>
+async function musicSheet(){await Promise.race([Sound.ready,new Promise(r=>setTimeout(r,4000))]);const o=Sound.own(),d=Sound.def(),cur=Sound.on.music?Sound.track():'off';
+ const f=sheet('Музыка',`<div class="lab"><span>Мелодия</span>${chips('tr',[...(d?[['def','♪ '+d.split('\n')[0].slice(0,40)]]:[]),['calm','Спокойная'],['fun','Бодрая'],...(o?[['own','♪ '+o]]:[]),['off','Выключить']],cur)}</div>
+ <p class="note">Выбранная мелодия запоминается и будет играть при каждом запуске.${d?' '+esc(d):''}</p>
  <label for="mV">Громкость<input type="range" id="mV" min="5" max="100" step="5" value="${+Sound.on.vol||50}"></label>
  <input type="file" id="mF" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden>
  <button type="button" class="btn cut" style="--c:#5a2fd0" id="mL">${o?'Выбрать другой файл':'Выбрать свою мелодию'}</button>
