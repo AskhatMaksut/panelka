@@ -85,175 +85,239 @@ const grow=VIEW.grow, doV=VIEW.do, render0=render;
 VIEW.grow=()=>cutJ(grow())[0];
 VIEW.log=()=>{const sw=`<div class="chips" style="margin-bottom:12px">${[['all','Вся история'],['day','По дням']].map(([k,n])=>`<button type="button" data-j="${k}" aria-pressed="${jmode===k}">${n}</button>`).join('')}</div>`;
  return sw+(jmode==='day'?dayView().replace('Нажми на первое дело, которое уже сделано.','Отметь сделанное во вкладке «Дела».'):cutJ(grow())[1])};
+draft={pri:2,m:45,br:10,act:'',daily:0,day:''};
+const st2=document.createElement('style');
+st2.textContent=`
+.bk.br{background:repeating-linear-gradient(-45deg,#cfeee0 0 7px,#e3f6ed 7px 14px);color:#1d5e47;box-shadow:inset 0 0 0 2px #7cc2a6;align-items:center;padding:0 8px;font:600 12px/1.1 "Golos Text",system-ui,sans-serif;white-space:nowrap;left:18px}
+.bk.br span{overflow:hidden;text-overflow:ellipsis}
+.pf select{width:100%}.pf .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pf label{font-size:14px;align-content:end}
+.tgl{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:40px;font-size:16px!important}
+.tgl input{appearance:none;-webkit-appearance:none;width:52px;height:30px;padding:0;flex:none;position:relative;cursor:pointer;background:#e4dccf;margin:0}
+.tgl input:after{content:'';position:absolute;left:2px;top:2px;width:20px;height:20px;background:var(--ink)}
+.tgl input:checked{background:#54b030}.tgl input:checked:after{left:24px;background:#fff}
+.sl{flex-wrap:wrap}.sl>div{min-width:140px}.sl.brl{border-left-color:#7cc2a6;background:#e3f6ed;color:#1d5e47;padding:6px 10px 10px;margin-left:16px;font-size:14px}
+.nx .tm{font:700 26px/1 var(--px);color:var(--vi)}`;
+document.head.append(st2);
 const RT=()=>[{t:'Завтрак',s:510,m:30},{t:'Обед',s:780,m:60},{t:'Ужин',s:1140,m:45}];
 function S(){let s=P.sch;if(!s||typeof s!=='object')s=P.sch={on:1};
  if(!Array.isArray(s.slots))s.slots=[];if(!Array.isArray(s.done))s.done=[];if(!Array.isArray(s.rt))s.rt=RT();
  if(!isFinite(s.from))s.from=480;if(!isFinite(s.to))s.to=1320;if(!isFinite(s.gap))s.gap=15;
  if(s.run&&!byId(s.run.id))s.run=null;return s}
 const on=()=>S().on?S():null;
-const isRun=p=>S().run?.id===p.id, fixed=p=>p.part==='f'&&isFinite(p.fx);
+const isRun=p=>!!p&&S().run?.id===p.id;
+const brk=p=>clamp(Math.round(+p.br)||0,0,240);
+const actP=p=>p.act?actOf(p.act):null;
 const byPri=()=>{P.plans=P.plans.map((p,i)=>[p,i]).sort((a,b)=>pri(a[0])-pri(b[0])||a[1]-b[1]).map(x=>x[0])};
 const setPri=(p,v)=>{if(!p.p0)p.p0=pri(p);p.pri=v};
 const slot=id=>S().slots.find(x=>x.id===id);
 const order=()=>S().slots.slice().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.s-b.s);
-// Подсказка по названию, в какое время дня удобнее
-const HINT=[['m',/завтрак|зарядк|пробежк|йог|медитац|душ|подъ[её]м/i],['e',/ужин|фильм|кино|сериал|друз|свидан|вечерин|поиграть|перед сном|прогулк|трениров|спортзал|чтени|почитать|книг/i],['d',/обед|банк|врач|поликлин|почт|магазин|покупк|купить|продукт|уборк|убрать|постирать|позвонить/i],['m',/работ|уч[её]б|учить|урок|отч[её]т|проект|экзамен|домашк|курс/i]];
-const want=p=>['m','d','e'].includes(p.part)?p.part:(HINT.find(h=>h[1].test(p.t))||['a'])[0];
-function zone(k){const s=S(),a=clamp(720,s.from,s.to),b=clamp(1020,s.from,s.to);return{m:[s.from,a],d:[a,b],e:[b,s.to]}[k]}
 const rtOn=()=>{const s=S();return s.rt.filter(r=>r.m>0&&r.s<s.to&&r.s+r.m>s.from).map(r=>({s:r.s,e:r.s+r.m,t:r.t}))};
-const hit=(occ,a,b,g)=>occ.some(o=>a<o.e+g&&b+g>o.s);
-// Ближайшее к target свободное место
-function near(occ,m,lo,hi,target,g){let best=null;for(let t=up(lo,5);t+m<=hi;t+=5){if(t%15&&t!==up(lo,5))continue;if(hit(occ,t,t+m,g))continue;if(best===null||Math.abs(t-target)<Math.abs(best-target))best=t}return best}
-const first=(occ,m,lo,hi,g)=>near(occ,m,lo,hi,lo,g);
-const t0of=d=>{const s=S();return d===today()?Math.max(s.from,up(nowM(),5)):s.from};
 const day0=()=>{const s=S();return s.tmr>today()?s.tmr:today()};
-const occOf=(d,ex)=>[...rtOn(),...S().slots.filter(x=>x.d===d&&!ex.includes(x.id))];
-function planDay(d,list,occ){const s=S(),lo=t0of(d),out=[],rest=[];occ=occ.slice();
- const put1=(p,t)=>{const x={id:p.id,d,s:t,e:t+len(p)};out.push(x);occ.push(x)};
- for(const p of list.filter(fixed)){if(p.fx>=(d===today()?nowM():0)&&!hit(occ,p.fx,p.fx+len(p),0))put1(p,p.fx);else if(p.fx>=(d===today()?nowM():0)&&!hit(occ.filter(o=>o.id),p.fx,p.fx+len(p),0))put1(p,p.fx);else rest.push(p)}
- let flex=list.filter(p=>!fixed(p)),freeM=0;for(let t=lo;t<s.to;t+=5)if(!hit(occ,t,t+5,0))freeM+=5;
- // Не забиваем день целиком: оставляем свободное время
- let cap=Math.max(freeM*.7,Math.min(freeM,90)),take=[];
- for(const p of flex){const m=len(p)+s.gap;if(m<=cap||(!take.length&&!occ.some(o=>o.id)&&len(p)<=freeM&&d>today())||(len(p)>freeM*.7&&len(p)<=freeM&&!take.length)){take.push(p);cap-=m}else rest.push(p)}
- const auto=take.filter(p=>want(p)==='a'),pref=take.filter(p=>want(p)!=='a');
- const place1=(p,tg,z)=>{const m=len(p);let t=null;
-  if(z)t=near(occ,m,Math.max(lo,z[0]),Math.max(z[1],Math.min(s.to,z[0]+m)),tg,s.gap);
-  if(t===null)t=near(occ,m,lo,s.to,tg,s.gap);if(t===null)t=near(occ,m,lo,s.to,tg,0);
-  t===null?rest.push(p):put1(p,t)};
- const cnt={};for(const k of['m','d','e'])cnt[k]=pref.filter(p=>want(p)===k).length;const seen={m:0,d:0,e:0};
- for(const p of pref){const k=want(p),z=zone(k),a=Math.max(lo,z[0]),w=Math.max(0,z[1]-a-len(p));place1(p,a+w*(seen[k]+++(k==='m'?.3:.5))/cnt[k],z)}
- auto.forEach((p,i)=>{const w=Math.max(0,s.to-lo-len(p)),lead=d===today()&&lo>s.from?0:.5;place1(p,lo+w*(i+lead)/auto.length)});
- return{out,rest}}
-const sig=()=>JSON.stringify(P.plans.map(p=>[p.id,len(p),p.part||'',p.fx||0]).sort());
-function build(keep){const s=S(),d0=today(),n=nowM();let out=[],list=P.plans.slice();
- if(s.run){const p=byId(s.run.id),a=dkey(s.run.at)===d0?minOf(s.run.at):0;let e=a+len(p);if(e<=n)e=up(n+5,5);out.push({id:p.id,d:d0,s:a,e});list=list.filter(x=>x!==p)}
- if(keep)for(const x of s.slots){const p=list.find(p=>p.id===x.id);if(!p||x.e-x.s!==len(p)||x.d<d0||(x.d===d0&&x.e<=n))continue;if(hit(out.filter(o=>o.d===x.d),x.s,x.e,0))continue;out.push(x);list=list.filter(y=>y!==p)}
- list.sort((a,b)=>pri(a)-pri(b));
- let d=day0();for(let i=0;list.length&&i<60;i++,d=nextD(d)){const r=planDay(d,list,[...rtOn(),...out.filter(x=>x.d===d)]);out.push(...r.out);list=r.rest;
-  if(!r.out.length&&d>d0&&list.length){const p=list.shift();out.push({id:p.id,d,s:s.from,e:s.from+len(p)})}}
+// С какого дня дело доступно. Ежедневное дело хранится в одном экземпляре.
+const fromD=p=>p.daily?(p.last?nextD(p.last):''):(p.day||'');
+const pinned=p=>!p.daily&&p.pin===today();
+const canDo=p=>{if(!p)return false;if(isRun(p))return true;const d=today();if(fromD(p)>d)return false;return on()?slot(p.id)?.d===d:true};
+const canMove=p=>!p.daily&&!canDo(p);
+const sig=()=>JSON.stringify(P.plans.map(p=>[p.id,len(p),pri(p),brk(p),p.daily?1:0,fromD(p),p.pin||'']));
+function free(occ,t,m){for(let k=0;k<50;k++){const o=occ.find(o=>t<o.e&&t+m>o.s);if(!o)break;t=o.e}return t}
+// Дела идут подряд по приоритету, после каждого свой перерыв
+function lay(force){const s=S(),d0=today(),n=nowM(),out=[];let list=P.plans.slice().sort((a,b)=>pri(a)-pri(b)),start=Math.max(s.from,s.anc.t);
+ for(const x of s.done)start=Math.max(start,x.e+(+x.br||0));
+ if(s.run){const p=byId(s.run.id),a=dkey(s.run.at)===d0?minOf(s.run.at):0;let e=a+len(p);if(e<=n)e=Math.min(1440,up(n+5,15));e=Math.max(e,a+1);out.push({id:p.id,d:d0,s:a,e});list=list.filter(x=>x!==p);start=Math.max(start,e+brk(p))}
+ if(force)list=[...list.filter(pinned),...list.filter(p=>!pinned(p))];
+ let d=d0;
+ for(let i=0;list.length&&i<60;i++,d=nextD(d)){const occ=rtOn(),rest=[],td=d===d0;let t=td?start:s.from,full=false,cnt=0;
+  for(const p of list){const pin=td&&pinned(p);
+   if(fromD(p)>d||(d<day0()&&!pin)){rest.push(p);continue}
+   if(full&&!pin){rest.push(p);continue}
+   const m=len(p),hard=pin&&force;let a=free(occ,t,m);
+   if(a+m>(hard?1440:s.to)){if(hard)a=clamp(Math.min(t,1440-m),0,1435);else if(!cnt&&!td)a=s.from;else{full=true;rest.push(p);continue}}
+   const e=Math.min(1440,a+m);out.push({id:p.id,d,s:a,e});t=e+brk(p);cnt++}
+  list=rest}
+ return out}
+function build(reset){const s=S(),d0=today(),n=nowM();
+ const live=s.slots.some(x=>x.d===d0&&byId(x.id)&&x.id!==s.run?.id);
+ if(reset||!live||!s.anc||s.anc.d!==d0||!isFinite(s.anc.t))s.anc={d:d0,t:Math.max(s.from,up(n,5))};
+ byPri();let out=lay(false);
+ if(P.plans.some(p=>pinned(p)&&!isRun(p)&&out.find(x=>x.id===p.id)?.d!==d0))out=lay(true);
  s.slots=out;s.sig=sig();s.day=d0}
-function save(keep=true){if(on())build(keep);put('profile');render()}
+function save(reset){if(on())build(reset);else byPri();put('profile');render()}
 const unslot=id=>{const s=S();s.slots=s.slots.filter(x=>x.id!==id)};
-function exchange(a,b,auto){let x=pri(a),y=pri(b);if(auto&&x===y){if(y>1)y--;else x++}else[x,y]=[y,x];
- if(auto){setPri(a,x);setPri(b,y)}else{a.pri=x;b.pri=y;delete a.p0;delete b.p0}}
-// Переставить два дела по времени
-function trade(A,B){const s=S(),occ=(d)=>occOf(d,[A.id,B.id]);
- const f1=near(occ(A.d),B.e-B.s,Math.min(A.s,s.from),1440,A.s,0)??A.s,nb={id:B.id,d:A.d,s:f1,e:f1+B.e-B.s};
- const f2=near([...occ(B.d),...(nb.d===B.d?[nb]:[])],A.e-A.s,Math.min(B.s,s.from),1440,B.s,0)??B.s,na={id:A.id,d:B.d,s:f2,e:f2+A.e-A.s};
- s.slots=s.slots.filter(x=>x!==A&&x!==B).concat(na,nb);
- for(const x of[na,nb]){const p=byId(x.id);if(fixed(p))p.fx=x.s}}
-function swap(i,j){const A=slot(i),B=slot(j);if(!A||!B||A===B)return;const a=byId(i),b=byId(j);if(isRun(a)||isRun(b))return;exchange(a,b);trade(A,B);S().man=1;delete a.was;delete b.was;save();toast('Планы поменялись местами')}
-function miss(p){const s=S(),A=slot(p.id),d0=today();p.miss=(+p.miss||0)+1;p.was=`${hm(A.s)}–${hm(A.e)}`;if(fixed(p)){p.part='a';delete p.fx}
- const B=order().find(x=>x.id!==p.id&&!isRun(byId(x.id))&&!fixed(byId(x.id))&&x.d===d0&&x.s>=A.e);
- unslot(p.id);const lo=Math.max(s.from,up(nowM()+5,15));
- if(B){const b=byId(B.id);exchange(p,b,true);const mb=len(b),ma=len(p);unslot(b.id);
-  let tb=first(occOf(d0,[]),mb,lo,s.to,s.gap);if(tb===null||tb>B.s)tb=B.s;const nb={id:b.id,d:d0,s:tb,e:tb+mb};s.slots.push(nb);
-  const after=nb.e+Math.max(s.gap,15),ta=near(occOf(d0,[]),ma,after,s.to,Math.max(B.s,after),s.gap);
-  if(ta!==null)s.slots.push({id:p.id,d:d0,s:ta,e:ta+ma});else fitIn(p,after,[b.id]);return b}
- const ta=first(occOf(d0,[]),len(p),lo+30,s.to,s.gap);if(ta!==null)s.slots.push({id:p.id,d:d0,s:ta,e:ta+len(p)});else fitIn(p,lo,[])}
-// Освободить место сегодня, сдвинув другие гибкие дела
-function fitIn(p,lo,lock){const s=S(),d=today(),m=len(p);let t=first(occOf(d,[]),m,lo,s.to,0);if(t!==null){s.slots.push({id:p.id,d,s:t,e:t+m});return}
- const mv=order().filter(x=>x.d===d&&x.s>=lo&&!lock.includes(x.id)&&!isRun(byId(x.id))&&!fixed(byId(x.id))),ids=mv.map(x=>x.id),occ=occOf(d,ids),nw=[];
- t=first(occ,m,lo,s.to,0);if(t===null)return later1(p);const me={id:p.id,d,s:t,e:t+m};occ.push(me);nw.push(me);
- for(const x of mv){const k=x.e-x.s,u=near(occ,k,lo,s.to,x.s,0);if(u===null)return later1(p);const y={id:x.id,d,s:u,e:u+k};occ.push(y);nw.push(y)}
- s.slots=s.slots.filter(x=>!ids.includes(x.id)).concat(nw)}
-function later1(p){const s=S();let d=nextD(today());for(let i=0;i<60;i++,d=nextD(d)){const r=planDay(d,[p],occOf(d,[]));if(r.out.length){s.slots.push(r.out[0]);return}}}
-function tick(){if(!P)return false;const o=P.sch,fresh=!o||o.v!==3,s=S(),d=today();
- if(fresh){s.v=3;s.on=1;s.run=null;s.from=480;s.to=1320;s.gap=15;s.rt=RT();s.done=s.day===d?s.done:[];delete s.skip;delete s.later;delete s.tmr;byPri();build();return true}
- if(s.day!==d){const ch=P.plans.some(p=>p.p0);s.done=[];delete s.man;for(const p of P.plans){if(p.p0)p.pri=p.p0;delete p.p0;delete p.was}byPri();build(!ch);return true}
- if(!s.on)return false;
+function exchange(a,b,auto){let x=pri(a),y=pri(b);if(auto){if(x===y){if(y>1)y--;else x++}else if(x<y)[x,y]=[y,x]}else[x,y]=[y,x];
+ if(auto){if(x!==pri(a))setPri(a,x);if(y!==pri(b))setPri(b,y)}else{a.pri=x;b.pri=y;delete a.p0;delete b.p0}}
+function swap(i,j){const A=slot(i),B=slot(j);if(!A||!B||A===B){render();return}const a=byId(i),b=byId(j);if(!a||!b||isRun(a)||isRun(b)){render();return}
+ exchange(a,b);const ia=P.plans.indexOf(a),ib=P.plans.indexOf(b);P.plans[ia]=b;P.plans[ib]=a;
+ if(A.d!==B.d)for(const[p,x]of[[a,B],[b,A]])if(!p.daily){delete p.pin;if(x.d>today())p.day=x.d;else{delete p.day;p.pin=today()}}
+ delete a.was;delete b.was;save();toast('Планы поменялись местами')}
+function miss(p,ms){const d=today(),A=slot(p.id);p.miss=(+p.miss||0)+1;p.was=`${hm(A.s)}–${hm(A.e)}`;
+ const after=P.plans.slice(P.plans.indexOf(p)+1).filter(q=>!isRun(q)&&fromD(q)<=d&&!(q.daily&&day0()>d));
+ const b=after.find(q=>!ms.includes(q))||after[0];
+ if(b){exchange(p,b,true);P.plans.splice(P.plans.indexOf(p),1);P.plans.splice(P.plans.indexOf(b)+1,0,p);byPri();return b}
+ if(pri(p)>1)setPri(p,pri(p)-1)}
+function stopRun(){const s=S();if(P.now&&P.now.plan)P.now=null;s.run=null}
+function tick(){if(!P)return false;const o=P.sch,fresh=!o||o.v!==3,s=S(),d=today();let ch=false;
+ if(fresh){s.v=3;s.on=1;s.run=null;s.from=480;s.to=1320;s.gap=15;s.rt=RT();s.done=s.day===d?s.done:[];delete s.skip;delete s.later;delete s.tmr;delete s.w}
+ if(s.w!==4){s.w=4;delete s.man;for(const p of P.plans){if(p.br==null)p.br=brk({br:s.gap});delete p.part;delete p.fx}byPri();if(s.day!==d)s.done=[];build(true);ch=true}
+ // Связь с таймером персонажа
+ if(s.run&&s.run.act&&P.now?.plan!==s.run.id){s.run=null;ch=true;if(s.on)build(true)}
+ if(P.now&&P.now.plan&&s.run?.id!==P.now.plan){const{plan,...r}=P.now;P.now=r;ch=true}
+ if(s.day!==d){s.done=[];for(const p of P.plans){if(p.p0)p.pri=p.p0;delete p.p0;delete p.was;delete p.pin;if(p.day&&p.day<=d)delete p.day;if(p.daily)delete p.miss}byPri();if(s.on)build(true);else s.day=d;return true}
+ if(!s.on)return ch;
  s.slots=s.slots.filter(x=>byId(x.id));
  const late=order().filter(x=>x.d===d&&x.e<=nowM());
  if(late.length){const ms=late.map(x=>byId(x.id)).filter(p=>!isRun(p));let b;
-  if(ms.length>1)ms.slice(1).forEach(p=>{const x=slot(p.id);p.miss=(+p.miss||0)+1;p.was=`${hm(x.s)}–${hm(x.e)}`;if(fixed(p)){p.part='a';delete p.fx}unslot(p.id)});
-  if(ms.length)b=miss(ms[0]);build(true);
-  if(ms.length)toast(ms.length===1?`«${ms[0].t}» перенесено на ${hm(slot(ms[0].id)?.s||0)}${slot(ms[0].id)?.d!==d?' ('+dName(slot(ms[0].id).d).toLowerCase()+')':''}${b?`. Раньше теперь «${b.t}»`:''}`:`Перенесено дел: ${ms.length}. Время и приоритеты изменены`);return true}
- if(s.sig!==sig()){build(true);return true}return false}
-function begin1(id){const s=S(),p=byId(id);if(!p)return;if(s.run){toast('Сначала заверши начатый план');return}
- s.run={id,at:Date.now()};delete p.was;view='';close_();Sound.play('done');save()}
-function finishPlan(id){const p=byId(id),s=S();if(!p)return;const n=nowM(),run=isRun(p)?s.run:null,x=slot(id);
- const m=run?clamp(Math.round((Date.now()-run.at)/6e4),1,1440):0;
- P.plans=P.plans.filter(y=>y!==p);if(run)s.run=null;unslot(id);
- if(s.on){const a=run?Math.max(0,n-m):x&&x.d===today()&&x.s<=n?x.s:Math.max(0,n-len(p));s.done.push({t:p.t,s:a,e:run||!x||x.d!==today()||x.s>n?n:x.e});build(true)}
- put('profile');record({a:'plan',t:p.t,i:'check',s:'work',xp:10,note:'По плану',...(m?{m}:{})})}
+  if(ms.length){b=miss(ms[0],ms);ms.slice(1).forEach(p=>{const x=slot(p.id);p.miss=(+p.miss||0)+1;p.was=`${hm(x.s)}–${hm(x.e)}`})}
+  build(true);
+  if(ms.length){const x=slot(ms[0].id);toast(ms.length===1?`«${ms[0].t}» перенесено${x?` на ${hm(x.s)}${x.d!==d?' ('+dName(x.d).toLowerCase()+')':''}`:''}${b?`. Раньше теперь «${b.t}»`:''}`:`Перенесено дел: ${ms.length}. Время и приоритеты изменены`)}return true}
+ if(s.sig!==sig()){build();return true}return ch}
+const deny=p=>toast(p.daily?'Это дело можно сделать только в свой день':'Начать и завершить можно только дело на сегодня. Сначала перенеси его на сегодня');
+function link(p,at){const s=S(),a=actP(p);s.run={id:p.id,at};
+ if(a){let pl=placeFor(a);if(a.id==='sleep'&&pl!=='home'&&pl!=='clinic')pl='home';s.run.act=a.id;P.now={a:a.id,t:at,pl,plan:p.id}}else if(P.now&&P.now.plan)P.now=null}
+function begin1(id){if(tick())put('profile');const s=S(),p=byId(id);if(!p)return;if(!canDo(p)){deny(p);render();return}
+ if(s.run){toast('Сначала заверши начатый план');return}if(P.now){toast('Сначала заверши текущее дело');return}
+ link(p,Date.now());poseNow=null;delete p.was;view='';close_();Sound.play('done');save();scrollTo({top:0,behavior:calm?'auto':'smooth'})}
+function moveToday(id){const p=byId(id);if(!p||p.daily)return;delete p.day;delete p.was;p.pin=today();view=today();close_();save();
+ const x=on()&&slot(id);toast(x?`Перенесено на сегодня: ${hm(x.s)}–${hm(x.e)}`:'Перенесено на сегодня')}
+function finishPlan(id,mins1){if(tick())put('profile');const p=byId(id),s=S();if(!p)return;if(!canDo(p)){deny(p);close_();render();return}
+ const n=nowM(),d=today(),run=isRun(p)?s.run:null,x=s.on?slot(id):null,a=actP(p);
+ const el=run?Math.max(1,Math.round((Date.now()-run.at)/6e4)):0;
+ if(run&&!mins1&&el>(a?.u==='h'?840:360)){sheet('Завершить: '+p.t,`<p>Таймер шёл ${dur(el)}. Проверь время.</p><label for="fN">Сколько минут засчитать<input id="fN" inputmode="numeric" value="${Math.min(1440,el)}" required></label><button class="btn cut" style="--c:#2f7d1f">Завершить</button><button type="button" class="link" id="pStop">Отменить без записи</button>`,f=>{const v=Math.round(num(f.fN.value));if(!(v>=1&&v<=1440)){toast('Укажи минуты от 1 до 1440');return}finishPlan(id,v)});
+  $('pStop').onclick=()=>{stopRun();close_();save(true)};return}
+ const m=run?clamp(mins1||el,1,1440):0,pl=run&&P.now?.plan===id?P.now.pl:a?placeFor(a):'home';
+ if(run)stopRun();unslot(id);
+ if(p.daily){p.last=d;if(p.p0)p.pri=p.p0;delete p.p0;delete p.was;delete p.miss;delete p.pin;byPri()}else P.plans=P.plans.filter(y=>y!==p);
+ if(s.on){const b=Math.max(0,n-(m||len(p)));s.done.push({t:p.t,s:b,e:Math.max(n,b+1),br:brk(p)});build(true)}
+ put('profile');if(p.daily)toast(`«${p.t}» снова появится завтра`);
+ if(a){const mm=m||len(p),xp=xpOf(a,a.u==='h'?mm/60:a.u==='one'?0:mm);
+  record({a:a.id,t:a.n,i:a.i,s:a.s,m:mm,xp,note:p.t===a.n?'По плану':'По плану: '+p.t,pl},run?null:a.pose||POSE[a.s],pl)}
+ else record({a:'plan',t:p.t,i:'check',s:'work',xp:10,note:'По плану',...(m?{m}:{})})}
+// Таймер и персонаж
+const finish0=finish,nowView0=nowView,doing0=doing,begin0=begin;
+const runP=()=>{const r=P&&P.sch&&P.sch.run;return r?byId(r.id):null};
+finish=function(){const p=runP();if(p&&(!P.now||P.now.plan===p.id))finishPlan(p.id);else finish0()};
+begin=function(a,pl){if(runP()&&!P.now){toast('Сначала заверши начатый план');return}begin0(a,pl)};
+doing=function(){if(!P.now&&runP())return['desk',P.at&&Date.now()-P.at.t<108e5?P.at.p:'home'];return doing0()};
+nowView=function(){nowView0();const p=runP();if(!p)return;const r=P.sch.run;
+ if(P.now){if(P.now.plan===p.id&&p.t!==actOf(P.now.a)?.n){const sm=$('now').querySelector('.run small');if(sm)sm.textContent=p.t+' · '+sm.textContent}return}
+ const q=$('now').querySelector('.quick');if(q)q.remove();
+ $('now').insertAdjacentHTML('afterbegin',`<div class="run card"><span class="ic" style="--c:${PRI[pri(p)][1]}"><img src="${ico('check')}" alt=""></span><div><b>${esc(p.t)}</b><small>По плану, с ${hm(minOf(r.at))}</small></div><strong id="timer">${clock(Date.now()-r.at)}</strong><button type="button" class="btn cut" style="--c:#c22a20" data-n="finish">Завершить</button></div>`)};
+setInterval(()=>{const p=runP();if(!p||document.hidden)return;const c=clock(Date.now()-P.sch.run.at);for(const e of document.querySelectorAll('.tm'))e.textContent=c;if(!P.now&&$('timer'))$('timer').textContent=c},1000);
+// Поля формы
 const durOpts=v=>[...new Set([15,30,45,60,90,120,180,v])].sort((a,b)=>a-b);
 const priChips=v=>chips('pri',Object.entries(PRI).map(([k,[n]])=>[k,n]),v);
-const info=p=>`<span class="tag" style="--c:${PRI[pri(p)][1]}">${PRI[pri(p)][0]}</span>${p.p0&&p.p0!==pri(p)?` (был ${PRI[p.p0]?.[0].toLowerCase()})`:''}${+p.miss?` · переносов: ${+p.miss}`:''}`;
-function planSheet(id){const p=byId(id),s=on(),x=s&&slot(id);if(!p)return;const run=s&&isRun(p),part=PARTS[p.part]?p.part:'a';
- const f=sheet(p.t,`${x?`<p><b class="px" style="font-size:24px">${dName(x.d)}, ${hm(x.s)}–${hm(x.e)}</b><br>${info(p)}${p.was?`<br><span class="chg">Перенесено, было ${esc(p.was)}</span>`:''}</p>
- <div class="row">${run?'':'<button type="button" class="btn cut" style="--c:#5a2fd0" id="pGo">Начать</button>'}<button type="button" class="btn cut" style="--c:#2f7d1f" id="pOk">${run?'Завершить':'Готово'}</button></div>
- ${!run&&s.slots.length>1?'<button type="button" class="btn cut" style="--c:#1f7fa8" id="pSw">Поменять местами с другим</button>':''}`:''}
- <label for="fT">Что сделать<input id="fT" maxlength="80" value="${esc(p.t)}" required></label>
+const extra=p=>{const a=actP(p);return[a&&a.n!==p.t?esc(a.n):'',p.daily?'каждый день':''].filter(Boolean)};
+const info=p=>`<span class="tag" style="--c:${PRI[pri(p)][1]}">${PRI[pri(p)][0]}</span>${p.p0&&p.p0!==pri(p)?` (был ${PRI[p.p0]?.[0].toLowerCase()})`:''}${+p.miss?` · переносов: ${+p.miss}`:''}${extra(p).map(t=>' · '+t).join('')}`;
+function actSel(id,v,add){const o=a=>`<option value="${esc(a.id)}" ${a.id===v?'selected':''}>${esc(a.n)}</option>`,g=(l,arr)=>arr.length?`<optgroup label="${l}">${arr.map(o).join('')}</optgroup>`:'';
+ return`<select id="${id}"><option value="">Без занятия</option>${g('Мои занятия',P.acts)}${g('Занятия',ACTS.filter(a=>!P.hide.includes(a.id)))}${g('Другие занятия',ACTS.filter(a=>P.hide.includes(a.id)))}${add?'<option value="+">+ Своё занятие…</option>':''}</select>`}
+const tgl=(id,v)=>`<label class="tgl" for="${id}"><input type="checkbox" role="switch" id="${id}" ${v?'checked':''}>Каждый день</label>`;
+const brIn=(id,v)=>`<label for="${id}">Перерыв после дела, мин<input type="number" id="${id}" inputmode="numeric" min="0" max="240" step="1" value="${v}" placeholder="0 — без перерыва"></label>`;
+const readBr=e=>{const t=String(e.value).trim(),v=t===''?0:Math.round(num(t));if(!(v>=0&&v<=240)){toast('Перерыв: от 0 до 240 минут');return null}return v};
+const MV='Перенести на сегодня';
+function planSheet(id){const p=byId(id),s=on(),x=s&&slot(id);if(!p)return;const run=isRun(p),ok=canDo(p),d=today();
+ const f=sheet(p.t,`<p>${x?`<b class="px" style="font-size:24px">${dName(x.d)}, ${hm(x.s)}–${hm(x.e)}</b><br>`:''}${info(p)}${p.was?`<br><span class="chg">Перенесено, было ${esc(p.was)}</span>`:''}</p>
+ ${ok?`<div class="row">${run?'':'<button type="button" class="btn cut" style="--c:#5a2fd0" id="pGo">Начать</button>'}<button type="button" class="btn cut" style="--c:#2f7d1f" id="pOk">${run?'Завершить':'Готово'}</button></div>${run?'<button type="button" class="link" id="pStop">Остановить таймер без записи</button>':''}`
+ :`<p class="note">Начать и завершить можно только дело на сегодня.</p>${canMove(p)?`<button type="button" class="btn cut" style="--c:#1f7fa8" id="pMv">${MV}</button>`:''}`}
+ ${x&&!run&&s.slots.length>1?'<button type="button" class="btn cut" style="--c:#1f7fa8" id="pSw">Поменять местами с другим</button>':''}
+ <label for="fT">Что сделать<input id="fT" maxlength="80" value="${esc(p.t)}"></label>
+ <label for="fAct">Занятие${actSel('fAct',p.act||'')}</label>
  <div class="lab"><span>Приоритет</span>${priChips(pri(p))}</div>
  <label for="fN">Сколько минут нужно<input id="fN" inputmode="numeric" value="${len(p)}" required></label>${chips('q',durOpts(len(p)).map(n=>[n,n]),len(p))}
- <div class="lab"><span>Когда</span>${chips('part',Object.entries(PARTS),part)}</div>
- <label for="fX" id="fXl" ${part==='f'?'':'hidden'}>Начать в<input type="time" id="fX" value="${hm(fixed(p)?p.fx:x?x.s:600)}"></label>
- <button class="btn cut" style="--c:#2f7d1f">Сохранить</button><button type="button" class="link" id="pDel">Убрать план</button>`,f=>{
-  const m=Math.round(num(f.fN.value)),t=f.fT.value.trim();if(!t)return;if(!(m>=5&&m<=720)){toast('Укажи минуты от 5 до 720');return}
-  const v=+val(f,'pri')||2,k=val(f,'part')||'a',fx=toM(f.fX.value);if(k==='f'&&!isFinite(fx)){toast('Укажи время');return}
-  const ch=v!==pri(p)||k!==part||(k==='f'&&fx!==p.fx)||m!==len(p);Object.assign(p,{t,m,part:k});if(k==='f')p.fx=fx;else delete p.fx;
-  if(v!==pri(p)){p.pri=v;delete p.p0}if(ch){unslot(id);delete p.was}close_();save();if(ch&&on()&&slot(id))view=slot(id).d,render()});
- f.addEventListener('chip',e=>{const c=e.target.dataset.chips;if(c==='q')f.fN.value=e.detail;if(c==='part')$('fXl').hidden=e.detail!=='f'});
+ ${brIn('fBr',brk(p))}${chips('qb',[0,5,10,15,30].map(n=>[n,n]),brk(p))}
+ ${tgl('fD',p.daily)}
+ <label for="fDay" id="fDayL" ${p.daily||run?'hidden':''}>Не раньше даты<input type="date" id="fDay" min="${d}" value="${esc(p.day||'')}"></label>
+ <button class="btn cut" style="--c:#2f7d1f">Сохранить</button><button type="button" class="link" id="pDel">${p.daily?'Убрать ежедневное дело':'Убрать план'}</button>`,f=>{
+  const q=byId(id);if(!q){close_();return}
+  const act=f.fAct.value,a=actOf(act),m=Math.round(num(f.fN.value)),t=f.fT.value.trim()||a?.n||'';if(!t){toast('Напиши, что сделать');return}if(!(m>=5&&m<=720)){toast('Укажи минуты от 5 до 720');return}
+  const br=readBr(f.fBr);if(br===null)return;const v=+val(f,'pri')||2,dl=f.fD.checked,nd=f.fDay.value;
+  const ch=v!==pri(q)||m!==len(q);Object.assign(q,{t,m,br});
+  if(a)q.act=a.id;else delete q.act;
+  if(dl){q.daily=1;delete q.day;delete q.pin}else{delete q.daily;delete q.last;if(nd&&nd>today()){q.day=nd;delete q.pin}else delete q.day}
+  if(isRun(q)&&S().run.act!==q.act)link(q,S().run.at);
+  if(v!==pri(q)){q.pri=v;delete q.p0}if(ch)delete q.was;close_();save();if(on()&&slot(id)){view=slot(id).d;render()}});
+ f.addEventListener('chip',e=>{const c=e.target.dataset.chips;if(c==='q')f.fN.value=e.detail;if(c==='qb')f.fBr.value=e.detail});
+ f.fD.onchange=()=>{$('fDayL').hidden=f.fD.checked||run};
  const b=(i,fn)=>{const e=f.querySelector(i);if(e)e.onclick=fn};
- b('#pGo',()=>begin1(id));b('#pOk',()=>finishPlan(id));b('#pSw',()=>{swapId=id;close_();render();toast('Нажми на дело, с которым поменять')});
- b('#pDel',()=>{P.plans=P.plans.filter(y=>y!==p);if(run)s.run=null;unslot(id);close_();save()})}
+ b('#pGo',()=>begin1(id));b('#pOk',()=>finishPlan(id));b('#pMv',()=>moveToday(id));b('#pStop',()=>{stopRun();close_();save(true)});
+ b('#pSw',()=>{swapId=id;close_();render();toast('Нажми на дело, с которым поменять')});
+ b('#pDel',()=>{if(isRun(byId(id)))stopRun();P.plans=P.plans.filter(y=>y.id!==id);unslot(id);close_();save()})}
 const rr=r=>`<div class="rr"><input maxlength="24" value="${esc(r.t)}" aria-label="Название"><input type="time" value="${hm(r.s)}" aria-label="Начало"><input inputmode="numeric" value="${r.m}" aria-label="Минут"><button type="button" data-rx="1" aria-label="Убрать">✕</button></div>`;
 function schSheet(){const s=S();
  const f=sheet('Распорядок дня',`<div class="lab"><span>Планировать начиная с</span>${chips('sd',[[0,'Сегодня'],[1,'Завтра']],s.tmr>today()?1:0)}</div>
  <div class="two"><label for="fA">Начало дня<input type="time" id="fA" value="${hm(s.from)}" required></label><label for="fB">Конец дня<input type="time" id="fB" value="${hm(s.to)}" required></label></div>
- <div class="lab"><span>Каждый день: что, во сколько, минут</span><div id="rrs" class="list">${s.rt.map(rr).join('')}</div><button type="button" class="link" id="rAdd">+ Добавить (работа, учёба, отдых…)</button></div>
- <div class="lab"><span>Минимальный перерыв, мин</span>${chips('gap',[0,10,15,30,45].map(n=>[n,n]),s.gap)}</div>
- <p class="note">Дела сами распределяются по дню с перерывами. Если время прошло, а дело не отмечено, оно переносится позже и меняется приоритетом со следующим. Назавтра исходные приоритеты возвращаются.</p>
+ <div class="lab"><span>Занятое время каждый день: что, во сколько, минут</span><div id="rrs" class="list">${s.rt.map(rr).join('')}</div><button type="button" class="link" id="rAdd">+ Добавить (работа, учёба, отдых…)</button></div>
+ <p class="note">Дела идут подряд по приоритету, после каждого свой перерыв. Если время прошло, а дело не сделано, график перестраивается: дело встаёт после следующего и уступает ему приоритет. Перерыв остаётся у своего дела. Назавтра исходные приоритеты возвращаются.</p>
  <button class="btn cut" style="--c:#5a2fd0">${s.on?'Составить заново':'Включить график'}</button>${s.on?'<button type="button" class="link" id="sOff">Выключить график</button>':''}`,f=>{
   const a=toM(f.fA.value),b=toM(f.fB.value);if(!(b-a>=60)){toast('День должен длиться хотя бы час');return}
   const rt=[...f.querySelectorAll('.rr')].map(r=>{const[t,h,m]=[...r.children].map(i=>i.value);return{t:t.trim()||'Занято',s:toM(h),m:clamp(Math.round(num(m))||30,5,720)}}).filter(r=>isFinite(r.s));
-  Object.assign(s,{on:1,from:a,to:b,rt,gap:+val(f,'gap')||0,tmr:+val(f,'sd')?nextD(today()):''});view='';close_();Sound.play('done');save(false)});
+  Object.assign(s,{on:1,from:a,to:b,rt,tmr:+val(f,'sd')?nextD(today()):''});view='';close_();Sound.play('done');save(true)});
  f.addEventListener('click',e=>{if(e.target.id==='rAdd')$('rrs').insertAdjacentHTML('beforeend',rr({t:'',s:600,m:60}));if(e.target.dataset.rx)e.target.parentNode.remove()});
- const o=f.querySelector('#sOff');if(o)o.onclick=()=>{s.on=0;s.run=null;close_();save()}}
+ const o=f.querySelector('#sOff');if(o)o.onclick=()=>{s.on=0;stopRun();s.slots=[];close_();save()}}
 const PX=1.5;
-function nowCard(s){const o=order(),x=o[0];if(!x)return'';const p=byId(x.id),run=isRun(p),cur=x.d===today()&&x.s<=nowM(),id=esc(p.id);
- return`<div class="card nx" style="--c:${PRI[pri(p)][1]}"><div><small>${run?'Сейчас идёт':cur?'Пора начать':'Дальше'} · ${x.d===today()?'':dName(x.d)+', '}${hm(x.s)}–${hm(x.e)}</small><br><b>${esc(p.t)}</b></div>
- <div class="acts">${run?'':`<button type="button" class="btn cut" style="--c:#5a2fd0" data-beg="${id}">Начать</button>`}<button type="button" class="btn cut" style="--c:#2f7d1f" data-fin="${id}">${run?'Завершить':'Готово'}</button></div></div>`}
-function timeline(s,d){const xs=s.slots.filter(x=>x.d===d),dn=d===today()?s.done:[],all=[...xs,...dn];
- const a=Math.floor(Math.min(s.from,...all.map(x=>x.s))/60)*60,b=Math.min(1440,Math.ceil(Math.max(s.to,...all.map(x=>x.e))/60)*60),Y=m=>(m-a)*PX;
- const pos=x=>`top:${Y(x.s)}px;height:${Math.max(24,(x.e-x.s)*PX-2)}px`;let h='';
+const actBtns=(p,short1)=>{const id=esc(p.id),run=isRun(p);
+ if(canDo(p))return`${run?'':`<button type="button" class="btn cut" style="--c:#5a2fd0" data-beg="${id}">${short1?'▶':'Начать'}</button>`}<button type="button" class="btn cut" style="--c:#2f7d1f" data-fin="${id}">${run?'Завершить':short1?'✓':'Готово'}</button>`;
+ return canMove(p)?`<button type="button" class="btn cut" style="--c:#1f7fa8" data-mv="${id}">${MV}</button>`:''};
+function nowCard(s){const o=order(),x=(s.run&&slot(s.run.id))||o[0];if(!x)return'';const p=byId(x.id),run=isRun(p),td=x.d===today(),cur=td&&x.s<=nowM(),bt=actBtns(p);
+ return`<div class="card nx" style="--c:${PRI[pri(p)][1]}"><div><small>${run?'Сейчас идёт':cur?'Пора начать':'Дальше'} · ${td?'':dName(x.d)+', '}${hm(x.s)}–${hm(x.e)}${extra(p).map(t=>' · '+t).join('')}</small><br><b>${esc(p.t)}</b></div>
+ ${run?`<div class="tm">${clock(Date.now()-s.run.at)}</div>`:''}${td?'':'<small>Начать и завершить можно только дело на сегодня.</small>'}${bt?`<div class="acts">${bt}</div>`:''}</div>`}
+// Шкала растягивается там, где блоки слишком короткие
+function scale(a,b,bl){const pts=[...new Set([a,b,...bl.flatMap(x=>[x.s,x.e])])].filter(v=>v>=a&&v<=b).sort((x,y)=>x-y),seg=pts.slice(1).map((v,i)=>(v-pts[i])*PX);
+ for(const x of bl){const i=pts.indexOf(x.s),j=pts.indexOf(x.e);if(i<0||j<=i)continue;let h=0;for(let k=i;k<j;k++)h+=seg[k];if(h<x.min){const k2=x.min/h;for(let k=i;k<j;k++)seg[k]*=k2}}
+ const ys=[0];seg.forEach((h,i)=>ys.push(ys[i]+h));
+ return m=>{if(m<=a)return 0;if(m>=b)return ys[ys.length-1];let i=0;while(pts[i+1]<=m)i++;return ys[i]+(m-pts[i])/(pts[i+1]-pts[i])*seg[i]}}
+const brOf=(x,k,t)=>k>0&&x.e<1440?{s:x.e,e:Math.min(1440,x.e+k),k,t,min:22}:null;
+function timeline(s,d){const xs=order().filter(x=>x.d===d&&byId(x.id)),dn=d===today()?s.done:[],rts=rtOn();
+ const brs=[...xs.map(x=>{const p=byId(x.id);return brOf(x,brk(p),p.t)}),...dn.map(x=>brOf(x,+x.br||0,x.t))].filter(Boolean),all=[...xs,...dn,...brs];
+ const a=Math.floor(Math.min(s.from,...all.map(x=>x.s))/60)*60,b=Math.min(1440,Math.ceil(Math.max(s.to,...all.map(x=>x.e))/60)*60);
+ const Y=scale(a,b,[...xs.map(x=>({s:x.s,e:x.e,min:46})),...dn.map(x=>({s:x.s,e:x.e,min:26})),...brs]);
+ const H=x=>Y(x.e)-Y(x.s),pos=x=>`top:${Y(x.s)}px;height:${Math.max(20,H(x)-2)}px`;let h='';
  for(let t=a;t<=b;t+=60)h+=`<div class="hr" style="top:${Y(t)}px"><span>${t===1440?'24:00':hm(t)}</span></div>`;
- h+=rtOn().map(r=>`<div class="bk rt" style="${pos(r)}">${hm(r.s)} ${esc(r.t)}</div>`).join('');
+ h+=rts.map(r=>`<div class="bk rt" style="${pos(r)}">${hm(r.s)} ${esc(r.t)}</div>`).join('');
  h+=dn.map(x=>`<div class="bk ok sm" style="${pos(x)}"><span class="mn"><small>${hm(x.s)}</small><b>${esc(x.t)}</b></span></div>`).join('');
- h+=xs.map(x=>{const p=byId(x.id),id=esc(p.id),run=isRun(p),cur=d===today()&&x.s<=nowM(),sm=(x.e-x.s)*PX<44;
-  return`<div class="bk${cur?' cur':''}${sm?' sm':''}${swapId===p.id?' sw':''}" data-row="${id}" style="--c:${PRI[pri(p)][1]};${pos(x)}"><button type="button" class="mn" data-ed="${id}"><small>${hm(x.s)}–${hm(x.e)}${sm?'':` · ${PRI[pri(p)][0]}${fixed(p)?' · 📌':''}${p.was?' · перенесено':''}`}</small><b>${run?'▶ ':''}${esc(p.t)}</b>${!sm&&(x.e-x.s)*PX>70&&(p.was||p.p0&&p.p0!==pri(p))?`<small class="x">${p.was?'было '+esc(p.was):''}${p.p0&&p.p0!==pri(p)?(p.was?', ':'')+'был '+PRI[p.p0][0].toLowerCase():''}</small>`:''}</button><button type="button" class="ic2" data-fin="${id}" aria-label="Готово">✓</button>${run?'':`<button type="button" class="ic2 hd" data-hd="${id}" aria-label="Перетащить">⠿</button>`}</div>`}).join('');
+ h+=brs.map(r=>`<div class="bk br" style="${pos(r)}"><span>☕ Перерыв ${r.k} мин · ${hm(r.s)}–${r.e>=1440?'24:00':hm(r.e)} · после «${esc(r.t)}»</span></div>`).join('');
+ h+=xs.map(x=>{const p=byId(x.id),id=esc(p.id),run=isRun(p),cur=d===today()&&x.s<=nowM(),chg=p.p0&&p.p0!==pri(p),sub=[...extra(p),p.was?'было '+esc(p.was):'',chg?'был '+PRI[p.p0][0].toLowerCase():''].filter(Boolean).join(' · ');
+  return`<div class="bk${cur?' cur':''}${swapId===p.id?' sw':''}" data-row="${id}" style="--c:${PRI[pri(p)][1]};${pos(x)}"><button type="button" class="mn" data-ed="${id}"><small>${hm(x.s)}–${hm(x.e)} · ${PRI[pri(p)][0]}${p.was?' · перенесено':''}${sub&&H(x)<=70?' · '+sub:''}</small><b>${run?'▶ ':''}${p.daily?'↻ ':''}${esc(p.t)}</b>${sub&&H(x)>70?`<small class="x">${sub}</small>`:''}</button>${canDo(p)?`<button type="button" class="ic2" data-fin="${id}" aria-label="Готово">✓</button>`:''}${run?'':`<button type="button" class="ic2 hd" data-hd="${id}" aria-label="Перетащить">⠿</button>`}</div>`}).join('');
  const n=nowM();if(d===today()&&n>=a&&n<=b)h+=`<div class="nw" style="top:${Y(n)}px"></div>`;
  return`<div class="tl" id="tl" data-a="${a}" data-d="${d}" style="height:${Y(b)}px">${h}</div>`}
 function plansView(){const s=on();let h;
- if(s){const o=order(),days=[...new Set([today(),nextD(today()),...o.map(x=>x.d)])].sort().slice(0,6);
+ if(s){const o=order(),days=[...new Set([today(),nextD(today()),...o.map(x=>x.d)])].sort().slice(0,8);
   if(!days.includes(view))view=o.length&&o[0].d>today()&&!s.done.length?o[0].d:today();
   h=`<h3 id="schT">График дня</h3><div class="chips" style="margin-bottom:8px">${days.map(d=>`<button type="button" data-vd="${d}" aria-pressed="${d===view}">${dName(d)}</button>`).join('')}<button type="button" data-sch="1">⚙ Распорядок</button></div>
   ${swapId?`<p class="card empty">Нажми на дело, с которым поменять «${esc(byId(swapId)?.t||'')}». <button type="button" class="link" data-nosw="1">Отмена</button></p>`:nowCard(s)}
-  ${o.length?'<p class="note" style="margin-top:8px">Нажми на дело, чтобы изменить. Тяни за ⠿, чтобы перенести или поменять местами.</p>':''}${timeline(s,view)}`}
- else h=`<h3>Планы</h3><div class="list">${P.plans.map(p=>`<div class="sl card" style="--c:${PRI[pri(p)][1]}"><div><b>${esc(p.t)}</b><small>${info(p)} · ${dur(len(p))}</small></div><button type="button" class="btn cut" style="--c:#2f7d1f" data-fin="${esc(p.id)}">✓</button><button type="button" class="link" data-ed="${esc(p.id)}">Изменить</button></div>`).join('')}<button type="button" class="btn cut" style="--c:#5a2fd0" data-sch="1">Включить график</button></div>`;
+  ${view!==today()&&o.some(x=>x.d===view)?'<p class="note" style="margin-top:8px">Выполнять можно только сегодняшние дела. Чтобы сделать разовое дело сейчас, нажми на него и перенеси на сегодня.</p>':o.length?'<p class="note" style="margin-top:8px">Нажми на дело, чтобы изменить. Перетащи за ⠿ на другое дело, чтобы поменять их местами.</p>':''}${timeline(s,view)}`}
+ else h=`<h3>Планы</h3><div class="list">${P.plans.map(p=>`<div class="sl card" style="--c:${PRI[pri(p)][1]}"><div><b>${esc(p.t)}</b><small>${info(p)} · ${dur(len(p))}${fromD(p)>today()?' · '+dName(fromD(p)).toLowerCase():''}</small></div>${actBtns(p,true)}<button type="button" class="link" data-ed="${esc(p.id)}">Изменить</button></div>${brk(p)?`<div class="sl brl">☕ Перерыв ${brk(p)} мин</div>`:''}`).join('')}<button type="button" class="btn cut" style="--c:#5a2fd0" data-sch="1">Включить график</button></div>`;
  return`${h}${form()}`}
-const form=()=>`<form id="pf" class="card pf"><input id="pt" maxlength="80" placeholder="Что нужно сделать" aria-label="Новый план">${priChips(draft.pri)}
- <div class="row"><select id="pm" aria-label="Длительность">${durOpts(draft.m).map(n=>`<option value="${n}" ${n===draft.m?'selected':''}>${dur(n)}</option>`).join('')}</select><select id="pp" aria-label="Когда">${Object.entries(PARTS).map(([k,n])=>`<option value="${k}" ${k===draft.part?'selected':''}>${k==='a'?'Время: само':n}</option>`).join('')}</select><input type="time" id="px" value="${hm(draft.fx)}" aria-label="Начать в" ${draft.part==='f'?'':'hidden'}></div><button class="btn cut" style="--c:#2f8a6a">Добавить в график</button></form>`;
+const form=()=>`<form id="pf" class="card pf"><input id="pt" maxlength="80" placeholder="Что нужно сделать" aria-label="Новый план">
+ <label for="pa">Занятие${actSel('pa',draft.act,true)}</label>${priChips(draft.pri)}
+ <div class="two"><label for="pm">Длительность<select id="pm">${durOpts(draft.m).map(n=>`<option value="${n}" ${n===draft.m?'selected':''}>${dur(n)}</option>`).join('')}</select></label>${brIn('pb',draft.br)}</div>
+ <span class="note">0 минут — без перерыва</span>${tgl('pr',draft.daily)}
+ <label for="pday" id="pdayL" ${draft.daily?'hidden':''}>Когда<select id="pday">${[['','Как можно раньше'],['t','Обязательно сегодня'],['n','Не раньше завтра']].map(([k,n])=>`<option value="${k}" ${k===draft.day?'selected':''}>${n}</option>`).join('')}</select></label>
+ <button class="btn cut" style="--c:#2f8a6a">Добавить в график</button></form>`;
 VIEW.do=()=>{let h=doV(),i=h.indexOf('<h3>Планы</h3>'),j=h.indexOf('<h3 id="dayT">');if(i<0||j<0)return h;let v=plansView();
- if(on())v=v.replace(form(),'').replace('</h3>',`</h3>${form()}<div style="height:10px"></div>`);return v+h.slice(j)+h.slice(0,i)};
+ if(on()){const fm=form();v=v.replace(fm,()=>'').replace('</h3>',()=>`</h3>${fm}<div style="height:10px"></div>`)}return v+h.slice(j)+h.slice(0,i)};
 render=function(){if(tick())put('profile');render0()};
 let mark='';
 const check=()=>{if(!P||$('app').hidden||drag)return;
  if(tick()){put('profile');render();return}const s=on();if(!s)return;
  const m=Math.floor(nowM()/5);if(m!==mark){mark=m;if(tab==='do'&&!document.activeElement?.closest('#pf'))render()}};
 setInterval(check,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-$('app').addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();e.stopPropagation();const t=$('pt').value.trim();if(!t)return;
- draft={pri:+val(e.target,'pri')||2,m:+$('pm').value||45,part:$('pp').value,fx:toM($('px').value)};
- const p={id:uid(),t,pri:draft.pri,m:draft.m,part:draft.part};if(p.part==='f'){if(!isFinite(draft.fx)){toast('Укажи время');return}p.fx=draft.fx}
- if(!isFinite(draft.fx))draft.fx=600;draft.part='a';P.plans.push(p);byPri();$('pt').value='';
- // Пока день не начался и ничего не трогали, раскладываем заново
- const s=on(),fresh=s&&!s.run&&!s.man&&!s.done.length&&!P.plans.some(q=>q.was)&&!s.slots.some(x=>x.d===today()&&x.s<=nowM());
- if(s){build(!fresh);view=slot(p.id)?.d||''}put('profile');render();const x=s&&slot(p.id);if(x)toast(`${dName(x.d)}: ${hm(x.s)}–${hm(x.e)}`)},true);
+$('app').addEventListener('submit',e=>{if(e.target.id!=='pf')return;e.preventDefault();e.stopPropagation();
+ const a=actOf($('pa').value),t=$('pt').value.trim()||a?.n||'';if(!t){toast('Напиши дело или выбери занятие');return}
+ const br=readBr($('pb'));if(br===null)return;
+ const dl=$('pr').checked,dd=$('pday').value;
+ draft={pri:+val(e.target,'pri')||2,m:+$('pm').value||45,br,act:'',daily:0,day:''};
+ const p={id:uid(),t,pri:draft.pri,m:draft.m,br};if(a)p.act=a.id;
+ if(dl)p.daily=1;else if(dd==='t')p.pin=today();else if(dd==='n')p.day=nextD(today());
+ P.plans.push(p);byPri();$('pt').value='';
+ const s=on();if(s){build();view=slot(p.id)?.d||''}put('profile');render();const x=s&&slot(p.id);if(x)toast(`${dName(x.d)}: ${hm(x.s)}–${hm(x.e)}`)},true);
 $('view').addEventListener('chip',e=>{if(e.target.closest('#pf'))draft.pri=+e.detail});
-$('view').addEventListener('change',e=>{const t=e.target;if(t.id==='pm')draft.m=+t.value;if(t.id==='pp'){draft.part=t.value;$('px').hidden=t.value!=='f'}if(t.id==='px'&&isFinite(toM(t.value)))draft.fx=toM(t.value)});
+$('view').addEventListener('input',e=>{if(e.target.id==='pb'){const v=Math.round(num(e.target.value));if(v>=0&&v<=240)draft.br=v}});
+$('view').addEventListener('change',e=>{const t=e.target;
+ if(t.id==='pm')draft.m=+t.value;if(t.id==='pday')draft.day=t.value;if(t.id==='pr'){draft.daily=t.checked?1:0;$('pdayL').hidden=t.checked}
+ if(t.id==='pa'){if(t.value!=='+'){draft.act=t.value;return}t.value=draft.act;const n0=P.acts.length;newAct();const f=$('shB'),go=f.onsubmit;
+  f.onsubmit=ev=>{go(ev);if(P.acts.length>n0){draft.act=P.acts[P.acts.length-1].id;render()}}}});
 $('view').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
  if(swapId&&(d.ed||d.fin)){const a=swapId;swapId='';d.ed!==a&&d.fin!==a?swap(a,d.ed||d.fin):render();return}
- if(d.fin)finishPlan(d.fin);else if(d.beg)begin1(d.beg);else if(d.ed)planSheet(d.ed);else if(d.sch)schSheet();
+ if(d.fin)finishPlan(d.fin);else if(d.beg)begin1(d.beg);else if(d.mv)moveToday(d.mv);else if(d.ed)planSheet(d.ed);else if(d.sch)schSheet();
  else if(d.vd){view=d.vd;render()}else if(d.nosw){swapId='';render()}
  else if(d.j){jmode=d.j;back=0;render()}});
 const shift=()=>{drag.el.style.transform=`translateY(${drag.cy+scrollY-drag.y}px)`};
@@ -261,13 +325,12 @@ $('view').addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hd]
  drag={id:h.dataset.hd,el:h.closest('[data-row]'),y:e.clientY+scrollY,cy:e.clientY};drag.el.classList.add('dg');
  drag.iv=setInterval(()=>{const y=drag.cy,v=y<70?-12:y>innerHeight-110?12:0;if(v){scrollBy(0,v);shift()}},16)});
 addEventListener('pointermove',e=>{if(drag){drag.cy=e.clientY;shift()}});
-const drop=ok=>{if(!drag)return;const g=drag;drag=null;clearInterval(g.iv);const dy=g.cy+scrollY-g.y,x=slot(g.id),p=byId(g.id);
+const drop=ok=>{if(!drag)return;const g=drag;drag=null;clearInterval(g.iv);const dy=g.cy+scrollY-g.y,x=slot(g.id);
  if(!ok||!x||Math.abs(dy)<10){render();return}
- const at=x.s+dy/PX+(g.y-g.el.getBoundingClientRect().top-scrollY+dy)/PX,o=S().slots.find(y=>y!==x&&y.d===x.d&&at>=y.s&&at<y.e&&y.id!==S().run?.id);
- if(o){swap(x.id,o.id);return}
- const t=clamp(Math.round((x.s+dy/PX)/15)*15,0,1425);if(x.d===today()&&t<nowM()){toast('Это время уже прошло');render();return}
- const m=len(p);if(hit(S().slots.filter(y=>y!==x&&y.d===x.d),t,t+m,0)){toast('Здесь не хватает места');render();return}
- p.part='f';p.fx=t;S().man=1;delete p.was;x.s=t;x.e=t+m;save();toast(`${p.t}: ${hm(t)}–${hm(t+m)}`)};
+ let best=null,dist=1e9;
+ for(const r of document.querySelectorAll('[data-row]')){const id=r.dataset.row;if(id===g.id||id===S().run?.id)continue;const q=r.getBoundingClientRect(),c=(q.top+q.bottom)/2;
+  if(dy>0?c>g.cy+q.height:c<g.cy-q.height)continue;const k=Math.abs(c-g.cy);if(k<dist){dist=k;best=id}}
+ if(best)swap(x.id,best);else{render();toast('Перетащи дело на другое, чтобы поменять местами')}};
 addEventListener('pointerup',()=>drop(true));addEventListener('pointercancel',()=>drop(false));
 })();
 // Вход через Google и хранение записей в личном облаке Firebase.
