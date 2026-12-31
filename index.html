@@ -39,8 +39,8 @@
 <script src="sprites.js?v=11"></script>
 <script src="scenes.js?v=11"></script>
 <script src="sound.js?v=11"></script>
-<script src="net.js?v=11"></script>
-<script src="app.js?v=12"></script>
+<script src="net.js?v=13"></script>
+<script src="app.js?v=13"></script>
 <script>
 // Журнал на второй вкладке и расписание дня на шкале времени.
 (()=>{
@@ -123,6 +123,7 @@ function free(occ,t,m){for(let k=0;k<50;k++){const o=occ.find(o=>t<o.e&&t+m>o.s)
 // Дела идут подряд по приоритету, после каждого свой перерыв
 function lay(force){const s=S(),d0=today(),n=nowM(),out=[],hold=s.hold?.d===d0?s.hold.ids:[];let list=P.plans.slice().sort((a,b)=>pri(a)-pri(b)),start=Math.max(s.from,s.anc.t);
  for(const x of s.done)start=Math.max(start,x.e+(+x.br||0));
+ if(s.rest?.d===d0)start=Math.max(start,+s.rest.t||0);
  if(s.run){const p=byId(s.run.id),a=dkey(s.run.at)===d0?minOf(s.run.at):0;let e=a+len(p);if(e<n)e=n;e=Math.min(1440,Math.max(e,a+1));out.push({id:p.id,d:d0,s:a,e});list=list.filter(x=>x!==p);start=Math.max(start,e+brk(p))}
  if(force)list=[...list.filter(pinned),...list.filter(p=>!pinned(p))];
  let d=d0;
@@ -192,16 +193,17 @@ function moveToday(id){const p=byId(id);if(!p||p.daily)return;delete p.day;delet
 function finishPlan(id,mins1){if(tick())put('profile');const p=byId(id),s=S();if(!p)return;if(!canDo(p)){deny(p);close_();render();return}
  const n=nowM(),d=today(),run=isRun(p)?s.run:null,x=s.on?slot(id):null,a=actP(p);
  const el=run?Math.max(1,Math.round((Date.now()-run.at)/6e4)):0;
- if(run&&!mins1&&el>(a?.u==='h'?840:360)){sheet('Завершить: '+p.t,`<p>Таймер шёл ${dur(el)}. Проверь время.</p><label for="fN">Сколько минут засчитать<input id="fN" inputmode="numeric" value="${Math.min(1440,el)}" required></label><button class="btn cut" style="--c:#2f7d1f">Завершить</button><button type="button" class="link" id="pStop">Отменить без записи</button>`,f=>{const v=Math.round(num(f.fN.value));if(!(v>=1&&v<=1440)){toast('Укажи минуты от 1 до 1440');return}finishPlan(id,v)});
+ if(run&&!mins1&&el>(a?.u==='h'?840:360)){sheet('Завершить: '+p.t,`<p>Таймер шёл ${dur(el)}. Проверь время.</p><label for="fN">Сколько минут засчитать<input id="fN" inputmode="numeric" value="${Math.min(1440,el)}" required></label><button class="btn cut" style="--c:#2f7d1f">Завершить</button><button type="button" class="link" id="pStop">Отменить без записи</button>`,f=>{const v=Math.round(num(f.fN.value));if(!(v>=1&&v<=Math.min(1440,el))){toast(`Укажи минуты от 1 до ${Math.min(1440,el)}`);return}finishPlan(id,v)});
   $('pStop').onclick=()=>{stopRun();close_();save(true)};return}
  const m=run?clamp(mins1||el,1,1440):0,pl=run&&P.now?.plan===id?P.now.pl:a?placeFor(a):'home';
+ const ms=run?Date.now()-run.at:0,fl=run?{tm:1,pn:1}:{pn:1};
  ntDrop(id);if(run)stopRun();unslot(id);clearDue();
  if(p.daily){p.last=d;if(p.p0)p.pri=p.p0;delete p.p0;delete p.was;delete p.miss;delete p.pin;byPri()}else P.plans=P.plans.filter(y=>y!==p);
  if(s.on){const b=Math.max(0,n-(m||len(p)));s.done.push({t:p.t,s:b,e:Math.max(n,b+1),br:brk(p)});build(true)}
  put('profile');if(p.daily)toast(`«${p.t}» снова появится завтра`);
  if(a){const mm=m||len(p),xp=xpOf(a,a.u==='h'?mm/60:a.u==='one'?0:mm);
-  record({a:a.id,t:a.n,i:a.i,s:a.s,m:mm,xp,note:p.t===a.n?'По плану':'По плану: '+p.t,pl},run?null:a.pose||POSE[a.s],pl)}
- else record({a:'plan',t:p.t,i:'check',s:'work',xp:10,note:'По плану',...(m?{m}:{})})}
+  record({a:a.id,t:a.n,i:a.i,s:a.s,m:mm,xp,note:p.t===a.n?'По плану':'По плану: '+p.t,pl,...fl},run?null:a.pose||POSE[a.s],pl,ms)}
+ else record({a:'plan',t:p.t,i:'check',s:'work',xp:10,note:'По плану',...(m?{m}:{}),...fl},null,null,ms)}
 // Таймер и персонаж
 const finish0=finish,nowView0=nowView,doing0=doing,begin0=begin;
 const runP=()=>{const r=P&&P.sch&&P.sch.run;return r?byId(r.id):null};
@@ -351,18 +353,25 @@ function timeline(s,d){const xs=order().filter(x=>x.d===d&&byId(x.id)),dn=d===to
  const H=x=>Y(x.e)-Y(x.s),pos=x=>`top:${Y(x.s)}px;height:${Math.max(20,H(x)-2)}px`;let h='';
  for(let t=a;t<=b;t+=60)h+=`<div class="hr" style="top:${Y(t)}px"><span>${t===1440?'24:00':hm(t)}</span></div>`;
  h+=rts.map(r=>`<div class="bk rt" style="${pos(r)}">${hm(r.s)} ${esc(r.t)}</div>`).join('');
- h+=dn.map(x=>`<div class="bk ok sm" style="${pos(x)}"><span class="mn"><small>${hm(x.s)}</small><b>${esc(x.t)}</b></span></div>`).join('');
+ h+=dn.map((x,i)=>`<div class="bk ok sm" style="${pos(x)}"><button type="button" class="mn" data-dn="${i}"><small>${hm(x.s)}</small><b>${esc(x.t)}</b></button></div>`).join('');
  h+=brs.map(r=>`<div class="bk br" style="${pos(r)}"><span>☕ Перерыв ${r.k} мин · ${hm(r.s)}–${r.e>=1440?'24:00':hm(r.e)} · после «${esc(r.t)}»</span></div>`).join('');
  h+=xs.map(x=>{const p=byId(x.id),id=esc(p.id),run=isRun(p),cur=d===today()&&x.s<=nowM(),chg=p.p0&&p.p0!==pri(p),sub=[...extra(p),p.was?'было '+esc(p.was):'',chg?'был '+PRI[p.p0][0].toLowerCase():''].filter(Boolean).join(' · ');
   return`<div class="bk${cur?' cur':''}${swapId===p.id?' sw':''}" data-row="${id}" style="--c:${PRI[pri(p)][1]};${pos(x)}"><button type="button" class="mn" data-ed="${id}"><small>${hm(x.s)}–${hm(x.e)} · ${PRI[pri(p)][0]}${p.was?' · перенесено':''}${sub&&H(x)<=70?' · '+sub:''}</small><b>${run?'▶ ':''}${p.daily?'↻ ':''}${esc(p.t)}</b>${sub&&H(x)>70?`<small class="x">${sub}</small>`:''}</button>${canDo(p)?`<button type="button" class="ic2" data-fin="${id}" aria-label="Готово">✓</button>`:''}${run?'':`<button type="button" class="ic2 hd" data-hd="${id}" aria-label="Перетащить">⠿</button>`}</div>`}).join('');
  const n=nowM();if(d===today()&&n>=a&&n<=b)h+=`<div class="nw" style="top:${Y(n)}px"></div>`;
  return`<div class="tl" id="tl" data-a="${a}" data-d="${d}" style="height:${Y(b)}px">${h}</div>`}
+// Убрать выполненные дела только с графика: журнал и опыт остаются
+function clrDone(i){const s=S(),d=today();let t=s.rest?.d===d?+s.rest.t||0:0;
+ s.done=s.done.filter((x,j)=>{if(i!=null&&j!==i)return true;t=Math.max(t,x.e+(+x.br||0));return false});s.rest={d,t};close_();put('profile');render();toast(i!=null?'Дело убрано с графика':'Выполненные дела убраны с графика')}
+function clrSheet(i){const s=S(),x=i!=null?s.done[i]:null;if(!s.done.length||i!=null&&!x)return;
+ const f=sheet(x?x.t:'Очистить выполненные?',`<p>${x?`Выполнено, ${hm(x.s)}–${hm(x.e)}. `:''}С графика ${x?'пропадёт это дело':`пропадут выполненные дела: ${s.done.length}`}. Записи в журнале и опыт останутся.</p>
+ <button class="btn cut" style="--c:#c22a20">${x?'Убрать с графика':'Очистить'}</button>${x&&s.done.length>1?`<button type="button" class="link" id="clrA">Убрать все выполненные (${s.done.length})</button>`:''}<button type="button" class="link" id="clrN">Отмена</button>`,()=>clrDone(x?s.done.indexOf(x)<0?i:s.done.indexOf(x):null));
+ $('clrN').onclick=close_;if($('clrA'))$('clrA').onclick=()=>clrDone()}
 function plansView(){const s=on();let h;
  if(s){const o=order(),days=[...new Set([today(),nextD(today()),...o.map(x=>x.d)])].sort().slice(0,8);
   if(!days.includes(view))view=o.length&&o[0].d>today()&&!s.done.length?o[0].d:today();
   h=`<h3 id="schT">График дня</h3><div class="chips" style="margin-bottom:8px">${days.map(d=>`<button type="button" data-vd="${d}" aria-pressed="${d===view}">${dName(d)}</button>`).join('')}<button type="button" data-sch="1">⚙ Распорядок</button><button type="button" data-nt="set">🔔 ${ntCfg().on&&ntOk()?'Напоминания':'Напоминания: выкл.'}</button></div>${ntPromo()}
   ${swapId?`<p class="card empty">Нажми на дело, с которым поменять «${esc(byId(swapId)?.t||'')}». <button type="button" class="link" data-nosw="1">Отмена</button></p>`:nowCard(s)}
-  ${view!==today()&&o.some(x=>x.d===view)?'<p class="note" style="margin-top:8px">Выполнять можно только сегодняшние дела. Чтобы сделать разовое дело сейчас, нажми на него и перенеси на сегодня.</p>':o.length?'<p class="note" style="margin-top:8px">Нажми на дело, чтобы изменить. Перетащи за ⠿ на другое дело, чтобы поменять их местами.</p>':''}${timeline(s,view)}`}
+  ${view!==today()&&o.some(x=>x.d===view)?'<p class="note" style="margin-top:8px">Выполнять можно только сегодняшние дела. Чтобы сделать разовое дело сейчас, нажми на него и перенеси на сегодня.</p>':o.length?'<p class="note" style="margin-top:8px">Нажми на дело, чтобы изменить. Перетащи за ⠿ на другое дело, чтобы поменять их местами.</p>':''}${view===today()&&s.done.length?`<button type="button" class="link" data-clr="1" style="padding-left:0">✕ Очистить выполненные (${s.done.length})</button>`:''}${timeline(s,view)}`}
  else h=`<h3>Планы</h3><div class="list">${P.plans.map(p=>`<div class="sl card" style="--c:${PRI[pri(p)][1]}"><div><b>${esc(p.t)}</b><small>${info(p)} · ${dur(len(p))}${fromD(p)>today()?' · '+dName(fromD(p)).toLowerCase():''}</small></div>${actBtns(p,true)}<button type="button" class="link" data-ed="${esc(p.id)}">Изменить</button></div>${brk(p)?`<div class="sl brl">☕ Перерыв ${brk(p)} мин</div>`:''}`).join('')}<button type="button" class="btn cut" style="--c:#5a2fd0" data-sch="1">Включить график</button></div>`;
  return`${h}${form()}`}
 const form=()=>`<form id="pf" class="card pf"><input id="pt" maxlength="80" placeholder="Что нужно сделать" aria-label="Новый план">
@@ -399,6 +408,7 @@ $('view').addEventListener('change',e=>{const t=e.target;
 $('view').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
  if(swapId&&(d.ed||d.fin)){const a=swapId;swapId='';d.ed!==a&&d.fin!==a?swap(a,d.ed||d.fin):render();return}
  if(d.fin)finishPlan(d.fin);else if(d.beg)begin1(d.beg);else if(d.mv)moveToday(d.mv);else if(d.ed)planSheet(d.ed);else if(d.sch)schSheet();
+ else if(d.clr)clrSheet();else if(d.dn!=null)clrSheet(+d.dn);
  else if(d.nt){if(d.nt==='set')ntSheet();else{d.nt==='on'?ntEnable():ntSet({on:0});render()}}
  else if(d.vd){view=d.vd;render()}else if(d.nosw){swapId='';render()}
  else if(d.j){jmode=d.j;back=0;render()}});
@@ -510,7 +520,7 @@ setInterval(()=>{if(!document.hidden&&A&&B&&$('back').hidden)later(0)},120000);
 const boot0=boot;boot=async function(d){await boot0(d);if(A)B?later(200):first();else if(P&&!ld(KG))gate();take()};
 })();
 </script>
-<script src="top.js?v=11"></script>
+<script src="top.js?v=13"></script>
 <!-- pwa:start -->
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 <!-- pwa:end -->

@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /players/{id} {
       function ok(d) {
-        return d.keys().hasOnly(['name', 'look', 'items', 'xp', 'week', 'str', 'act', 'pose', 'pl', 't0', 'at', 'tz', 'upd'])
+        return d.keys().hasOnly(['name', 'look', 'items', 'xp', 'week', 'str', 'act', 'pose', 'pl', 't0', 'at', 'tz', 'upd', 'bk'])
           && d.keys().hasAll(['name', 'look', 'xp', 'week', 'upd'])
           && d.name is string && d.name.size() >= 2 && d.name.size() <= 14
           && d.look is string && d.look.size() <= 20
@@ -21,7 +21,30 @@ service cloud.firestore {
       }
       allow get: if true;
       allow list: if request.query.limit <= 100;
-      allow create, update: if request.auth != null && request.auth.uid == id && ok(request.resource.data);
+      // Защита от накрутки: запас bk пополняется на 400 опыта в сутки, максимум 800.
+      // Новая карточка начинает не больше чем с 3000 опыта.
+      function wk(d) { return math.floor(d.week / 1000000); }
+      function wx(d) { return d.week % 1000000; }
+      function nowWk() { return math.floor((request.time.toMillis() / 86400000 + 3) / 7); }
+      function passed() { return request.time.toMillis() - resource.data.upd.toMillis(); }
+      function avail() {
+        let v = resource.data.get('bk', 800) + passed() / 216000.0;
+        return v > 800 ? 800 : v;
+      }
+      function gain() { return request.resource.data.xp > resource.data.xp ? request.resource.data.xp - resource.data.xp : 0; }
+      function weekOk(d) { return wx(d) <= 2100 && wk(d) >= nowWk() - 1 && wk(d) <= nowWk() + 1; }
+      function bkOk(d) { return d.bk is int && d.bk >= 0; }
+      allow create: if request.auth != null && request.auth.uid == id && ok(request.resource.data)
+        && bkOk(request.resource.data) && weekOk(request.resource.data)
+        && request.resource.data.xp <= 3000 && request.resource.data.bk <= 400
+        && request.resource.data.str <= 60;
+      allow update: if request.auth != null && request.auth.uid == id && ok(request.resource.data)
+        && bkOk(request.resource.data) && weekOk(request.resource.data)
+        && gain() <= avail()
+        && request.resource.data.bk <= avail() - gain() + 1
+        && wk(request.resource.data) >= wk(resource.data)
+        && (wk(request.resource.data) > wk(resource.data) || wx(request.resource.data) - wx(resource.data) <= avail())
+        && request.resource.data.str <= resource.data.str + 1 + passed() / 86400000.0;
       allow delete: if request.auth != null && request.auth.uid == id;
     }
     // Личные записи: читает и меняет только владелец аккаунта Google

@@ -92,9 +92,37 @@ async function cloud(){
 
 // ---- Подтверждение ----
 function toast(t){const d=document.createElement('div');d.textContent=t;$('toast').append(d);setTimeout(()=>d.remove(),3800)}
-function record(e,pose,pl){
+// ---- Защита от накрутки опыта ----
+// tm: запись по таймеру; pn: дело из графика. Старые записи не пересчитываются.
+const LIM={day:300,man:150,manOne:50,one:5,cool:15,plans:8,aims:10,inc:3,exp:5};
+const isMan=e=>!e.tm&&!e.k&&e.a!=='aim'&&e.a!=='sleep';
+function limitXp(e,ms){let xp=Math.max(0,Math.round(+e.xp||0)),why='';if(!xp)return{xp:0,why};
+ const now=Date.now(),t=e.at||now,k=dkey(t),D=Object.values(L).filter(x=>x.xp>0&&dkey(x.at)===k),sum=f=>D.filter(f).reduce((a,x)=>a+x.xp,0),cnt=f=>D.filter(f).length;
+ const cut=(v,w)=>{v=Math.max(0,v);if(xp>v){xp=v;why=w}};
+ if(t>now+6e5)cut(0,'Запись из будущего');
+ if(e.tm&&ms<6e4)cut(0,'Меньше минуты по таймеру');
+ const a=e.a&&actOf(e.a),same=x=>x.a===e.a;
+ if(e.k==='in')cut(cnt(x=>x.k==='in')<LIM.inc?10:0,`Опыт даётся за ${LIM.inc} дохода в день`);
+ else if(e.k==='out')cut(cnt(x=>x.k==='out')<LIM.exp?2:0,`Опыт даётся за ${LIM.exp} расходов в день`);
+ else if(e.a==='aim'){if(xp>10&&cnt(x=>x.a==='aim'&&x.xp>10))cut(10,'Бонус за цель даётся раз в день');if(cnt(same)>=LIM.aims)cut(0,`Опыт даётся за ${LIM.aims} шагов к целям в день`)}
+ else if(e.a==='sleep')cut(cnt(same)?0:23,'Опыт за сон даётся раз в день');
+ else{if(a?.u==='one'){if(cnt(same)>=LIM.one)cut(0,`«${a.n}»: опыт даётся ${LIM.one} раз в день`);
+   else if(k===dkey(now)&&D.some(x=>same(x)&&Math.abs(t-x.at)<LIM.cool*6e4))cut(0,`«${a.n}»: опыт даётся не чаще раза в ${LIM.cool} мин`)}
+  cut(e.tm?150:LIM.manOne,`Без таймера не больше ${LIM.manOne} опыта за запись`);
+  if(e.pn&&!e.tm&&cnt(x=>x.pn&&!x.tm)>=LIM.plans)cut(0,`Без таймера опыт даётся за ${LIM.plans} дел из графика в день`);
+  if(!e.tm)cut(LIM.man-sum(isMan),`Лимит без таймера: ${LIM.man} опыта в день`)}
+ cut(LIM.day-sum(()=>true),`Дневной лимит: ${LIM.day} опыта`);
+ return{xp,why}}
+const limSheet=()=>{const k=dkey(Date.now()),D=Object.values(L).filter(x=>dkey(x.at)===k),s=f=>D.filter(f).reduce((a,x)=>a+(x.xp||0),0);
+ sheet('Лимиты опыта',`<p>Сегодня получено <b>${s(()=>true)} из ${LIM.day}</b>, из них без таймера <b>${s(isMan)} из ${LIM.man}</b>.</p>
+ <p>Полный опыт даёт таймер. Засчитать можно не больше времени, чем он шёл, а за дело короче минуты опыт не даётся.</p>
+ <p>Без таймера: до ${LIM.manOne} опыта за запись и до ${LIM.man} в день, из графика не больше ${LIM.plans} дел в день.</p>
+ <p>Дела «сделано или нет»: до ${LIM.one} раз в день каждое, не чаще раза в ${LIM.cool} минут. Сон: раз в день. Цели: до ${LIM.aims} шагов и один бонус за достижение в день. Деньги: до ${LIM.inc} доходов и ${LIM.exp} расходов в день.</p>
+ <p class="note">Сверх лимита запись сохраняется без опыта. Раньше заработанный опыт не меняется.</p><button class="btn cut" style="--c:#2f7d1f">Понятно</button>`,()=>close_())};
+function record(e,pose,pl,ms){
+ const g1=limitXp(e,ms);e={...e,xp:g1.xp};if(g1.why)setTimeout(()=>toast(`${g1.why}. Засчитано: +${g1.xp}`),50);
  const l0=level(xpSum()),id=uid();L[id]={at:Date.now(),...e};put(id);if(pose)poseNow={p:pose,t:Date.now(),pl:pl||'home'};
- const f=$('fly');f.innerHTML=`<b>+${e.xp} опыта</b>`+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
+ const f=$('fly');f.innerHTML=e.xp||!e.money?`<b>+${e.xp} опыта</b>`:''+(e.money?`<b>${e.money>0?'+':''}${esc(cash(e.money))}</b>`:'');setTimeout(()=>f.replaceChildren(),1800);
  back=0;close_();render();scrollTo({top:0,behavior:calm?'auto':'smooth'});const l1=level(xpSum());Sound.play(e.money>0?'coin':e.money<0?'spend':'done');if(l1>l0){toast(`Новый уровень: ${l1}!`);Sound.play('level',.45)}}
 const xpOf=(a,n)=>a.u==='one'?6:a.u==='h'?Math.round(clamp(n,0,9)*2.5):Math.max(1,Math.round(clamp(n,0,300)/2));
 
@@ -121,9 +149,11 @@ function confirmAct(id,run){const a=actOf(id);if(!a)return;const last=log().find
  const f=sheet(run?`Завершить: ${a.n}`:a.n,`${run?`<p>Прошло: <b>${dur(el)}</b>${long?'. Таймер шёл долго, проверь время.':''}</p>`:`${placeChips(a,pl)}<button type="button" class="btn cut" id="go" style="--c:#5a2fd0">${a.id==='sleep'?'Ложусь спать':'Начать сейчас'}</button><h3 style="margin:6px 0 0">Или уже сделано</h3>`}${a.opts?chips('opt',a.opts.map(o=>[o,o]),opt):''}${a.u!=='one'?`<label for="fN">${a.u==='h'?'Сколько часов':'Сколько минут'}<input id="fN" inputmode="decimal" value="${esc(String(def).replace('.',','))}" required></label>${run?'':chips('q',(a.u==='h'?[6,7,8,9]:[15,30,45,60,90,120]).map(n=>[n,n]),def)}`:''}
  <label for="fT">${esc(a.ask||'Заметка')} (необязательно)<input id="fT" maxlength="80" value="${a.id==='read'?esc(last?.note||''):''}"></label>${run?'':when()}<button class="btn cut" id="ok" style="--c:#2f7d1f">Подтвердить</button>${run?'<button type="button" class="link" id="drop">Отменить дело без записи</button>':''}`,f=>{
   const n=a.u==='one'?0:num(f.fN.value);if(a.u!=='one'&&!(n>0&&n<=(a.u==='h'?24:1440))){toast(a.u==='h'?'Укажи часы от 0 до 24':'Укажи минуты от 1 до 1440');return}
+  if(run&&n>def){toast(`По таймеру прошло ${a.u==='h'?String(def).replace('.',',')+' ч':def+' мин'}. Больше засчитать нельзя`);return}
   const place=run?run.pl:val(f,'pl'),past=!run&&+val(f,'day');if(run){P.now=null;put('profile')}
-  record({a:a.id,t:val(f,'opt')||a.n,i:a.i,s:a.s,m:Math.round(a.u==='h'?n*60:a.u==='one'?(run?Math.min(180,el):0):n),xp:xpOf(a,n),note:f.fT.value.trim(),pl:place,at:run?Date.now():at(f)},past||run?null:a.pose||POSE[a.s],place)});
- const b=f.querySelector('#ok'),up=()=>{const n=a.u==='one'?0:num(f.fN.value);b.textContent=`${run?'Завершить':'Подтвердить'}: +${n>=0?xpOf(a,n):0} опыта`};up();
+  record({a:a.id,t:val(f,'opt')||a.n,i:a.i,s:a.s,m:Math.round(a.u==='h'?n*60:a.u==='one'?(run?Math.min(180,el):0):n),xp:xpOf(a,n),note:f.fT.value.trim(),pl:place,at:run?Date.now():at(f),...(run?{tm:1}:{})},past||run?null:a.pose||POSE[a.s],place,run?Date.now()-run.t:0)});
+ const lm=document.createElement('p');lm.className='note';f.querySelector('#ok').before(lm);
+ const b=f.querySelector('#ok'),up=()=>{const n=a.u==='one'?0:num(f.fN.value),g1=n>=0?limitXp({a:a.id,xp:xpOf(a,run?Math.min(n,def):n),at:run?Date.now():at(f),tm:run?1:0},run?Date.now()-run.t:0):{xp:0,why:''};b.textContent=`${run?'Завершить':'Подтвердить'}: +${g1.xp} опыта`;lm.textContent=run&&n>def?'Больше, чем шёл таймер, засчитать нельзя':g1.why;lm.hidden=!lm.textContent};up();
  f.addEventListener('chip',e=>{if(e.target.dataset.chips==='q')f.fN.value=e.detail;up()});f.addEventListener('input',up);
  if(run)f.querySelector('#drop').onclick=()=>{P.now=null;put('profile');close_();render()};else f.querySelector('#go').onclick=()=>begin(a,val(f,'pl'))}
 function pickAct(){const f=sheet('Какое дело начать?',`<div class="tiles">${acts().map(a=>`<button type="button" class="tile cut" style="--c:${SK[a.s]?.[1]||'#6b5f70'}" data-s="${esc(a.id)}"><img src="${ico(a.i)}" alt="">${esc(a.n)}</button>`).join('')}</div>`);f.onclick=e=>{const b=e.target.closest('[data-s]');if(b)confirmAct(b.dataset.s)}}
@@ -186,13 +216,14 @@ const VIEW={
  grow(){const l=deeds(),sx={};l.forEach(e=>sx[e.s]=(sx[e.s]||0)+e.xp);const W=[6,5,4,3,2,1,0].map(n=>{const t=daysAgo(n),k=dkey(t);return[new Date(t).toLocaleDateString('ru-RU',{weekday:'short'}),l.filter(e=>dkey(e.at)===k).reduce((a,e)=>a+e.xp,0)]}),mx=Math.max(1,...W.map(w=>w[1]));
   const all=entries(()=>true);let pd='';
   return`<h3>Опыт за неделю</h3><div class="card week">${W.map(([d,v])=>`<div><span>${v||''}</span><s style="height:${v/mx*100}%"></s><span>${d}</span></div>`).join('')}</div>
+  <button type="button" class="link" data-go="lim">Лимиты опыта</button>
   <h3>Навыки</h3><div class="card big">${Object.entries(SK).map(([k,[n,c]])=>{const x=sx[k]||0,v=level(x),a=xpFor(v);return`<div class="sk" style="--c:${c}"><span>${n}</span><i class="bar"><i style="width:${(x-a)/(xpFor(v+1)-a)*100}%"></i></i><span>ур. ${v}</span></div>`}).join('')}</div>
   <h3>Достижения</h3><div class="card big">${ACH.map(([n,f])=>{const[v,t]=f(l),ok=v>=t;return`<div class="sk" style="grid-template-columns:minmax(0,1fr) 64px 72px;--c:${ok?'#54b030':'#b45f00'}"><span>${n}</span><i class="bar"><i style="width:${Math.min(100,v/t*100)}%"></i></i><span>${ok?'готово':`${Math.floor(v)} из ${t}`}</span></div>`}).join('')}</div>
   <h3>Журнал</h3><div class="list">${all.slice(0,shown).map(([i,e])=>{const d=dkey(e.at),h=d!==pd?`<b class="px" style="font-size:20px;margin-top:6px">${new Date(e.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'short'})}</b>`:'';pd=d;return h+item(i,e)}).join('')||'<p class="card empty">Здесь появится твоя история.</p>'}${all.length>shown?'<button type="button" class="btn cut" data-go="more">Показать ещё</button>':''}</div>`},
  shop(){const s=starSum();return`<h3>Вещи для комнаты</h3><p>Звёзды дают за опыт: одна за каждые 5. Настоящие деньги не тратятся. Сейчас у тебя звёзд: <b>${s}</b>.</p><div class="list" style="margin-top:10px">${Object.entries(SHOP).map(([k,[n,c]])=>{const h=P.items.includes(k);return`<div class="card row" style="padding:9px 12px 14px"><b style="flex:1">${n}</b><button type="button" class="btn cut" style="flex:none;--c:#c23c44" data-buy="${k}" ${h||s<c?'disabled':''}>${h?'В комнате':s<c?`Ещё ${c-s} зв.`:`Взять за ${c}`}</button></div>`}).join('')}</div>`}};
 $('now').onclick=e=>{const n=e.target.closest('[data-n]')?.dataset.n;if(n)({finish,pick:pickAct,sleep:()=>begin(actOf('sleep'),scenePlace()==='clinic'?'clinic':'home'),sick:sickOn,well:sickOff})[n]()};
 $('place').onclick=placeSheet;
-const GO={newAim:()=>aimSheet(),newAct,editActs,balance,inc:()=>moneySheet('in'),exp:()=>moneySheet('out'),more:()=>{shown+=50;render()}};
+const GO={lim:limSheet,newAim:()=>aimSheet(),newAct,editActs,balance,inc:()=>moneySheet('in'),exp:()=>moneySheet('out'),more:()=>{shown+=50;render()}};
 $('view').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.act)confirmAct(d.act);else if(d.aim){const a=P.aims.find(a=>a.id===d.aim);if(a)aimStep(a)}else if(d.aedit){const a=P.aims.find(a=>a.id===d.aedit);if(a)aimSheet(a)}
  else if(d.day){const y=scrollY;back=+d.day?Math.max(0,back+ +d.day):0;render();scrollTo(0,y);$('view').querySelector(`[data-day="${d.day}"]:not(:disabled)`)?.focus({preventScroll:true})}else if(d.go)GO[d.go]?.();
