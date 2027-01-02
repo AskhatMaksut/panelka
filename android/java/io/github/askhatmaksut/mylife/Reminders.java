@@ -9,9 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import org.json.JSONArray;
@@ -23,8 +21,8 @@ public class Reminders extends BroadcastReceiver {
     static final String FIRE = "io.github.askhatmaksut.mylife.FIRE",
             SNOOZE = "io.github.askhatmaksut.mylife.SNOOZE",
             STOP = "io.github.askhatmaksut.mylife.STOP",
-            CH = "alarm_v2",
-            OLD_CH = "remind";
+            CH = "alarm_v3";
+    static final String[] OLD_CHS = {"remind", "alarm_v2"};
     static final long LATE = 30 * 60000L;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("remind", Context.MODE_PRIVATE); }
@@ -34,8 +32,10 @@ public class Reminders extends BroadcastReceiver {
     static boolean allowed(Context c) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         if (!m.areNotificationsEnabled()) return false;
-        NotificationChannel ch = m.getNotificationChannel(CH);
-        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+        NotificationChannel ch = m.getNotificationChannel(AlarmService.CH_RING);
+        if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+        NotificationChannel ch2 = m.getNotificationChannel(CH);
+        return ch2 == null || ch2.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     /** Новый список от игры. Уже наступившие, но ещё не показанные напоминания не теряются. */
@@ -118,10 +118,20 @@ public class Reminders extends BroadcastReceiver {
 
     static void show(Context c, String id, String t, String b) {
         if (id == null) id = "alarm";
+        if (t == null) t = "Будильник";
+        if (b == null) b = "";
+        try {
+            AlarmService.start(c, id, t, b);
+            return;
+        } catch (RuntimeException e) { }
+        // Резерв, если система запретила запуск сервиса из фона
+        showFallback(c, id, t, b);
+    }
+
+    static void showFallback(Context c, String id, String t, String b) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        try { m.deleteNotificationChannel(OLD_CH); } catch (Exception e) { }
-        Uri ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (ring == null) ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        for (String old : OLD_CHS) { try { m.deleteNotificationChannel(old); } catch (Exception e) { } }
+        Uri ring = Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.alarm);
         AudioAttributes aa = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -133,24 +143,20 @@ public class Reminders extends BroadcastReceiver {
         ch.setSound(ring, aa);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         m.createNotificationChannel(ch);
-        int n = id.hashCode();
-        int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent open = PendingIntent.getActivity(c, n, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), fl);
-        PendingIntent later = PendingIntent.getBroadcast(c, n, new Intent(c, Reminders.class).setAction(SNOOZE).putExtra("id", id).putExtra("t", t).putExtra("b", b), fl);
-        PendingIntent stop = PendingIntent.getBroadcast(c, n, new Intent(c, Reminders.class).setAction(STOP).putExtra("id", id), fl);
-        Notification.Builder nb = new Notification.Builder(c, CH)
-            .setSmallIcon(R.drawable.bell).setColor(0xFF5A2FD0)
-            .setContentTitle(t).setContentText(b).setStyle(new Notification.BigTextStyle().bigText(b))
-            .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setAutoCancel(true).setContentIntent(open)
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.bell), "Через 10 мин", later).build())
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.bell), "Стоп", stop).build());
-        Notification note = nb.build();
+        Notification note = AlarmService.buildNotification(c, CH, id, t, b, false);
         note.flags |= Notification.FLAG_INSISTENT;
-        try { m.notify(n, note); } catch (RuntimeException e) { }
+        try { m.notify(id.hashCode(), note); } catch (RuntimeException e) { }
+    }
+
+    static void showQuiet(Context c, String id, String t, String b) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        AlarmService.ensureSilentChannel(c);
+        Notification note = AlarmService.buildNotification(c, AlarmService.CH_RING, id, t, b, false);
+        try { m.notify(id.hashCode(), note); } catch (RuntimeException e) { }
     }
 
     static synchronized void drop(Context c, String id) {
+        AlarmService.stop(c, id);
         c.getSystemService(NotificationManager.class).cancel(id.hashCode());
         JSONArray a = arr(c, "snooze"), rest = new JSONArray();
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) rest.put(o); }
@@ -163,6 +169,7 @@ public class Reminders extends BroadcastReceiver {
         String act = i == null ? null : i.getAction();
         if (STOP.equals(act)) {
             String id = i.getStringExtra("id");
+            AlarmService.stop(c, id);
             if (id != null) c.getSystemService(NotificationManager.class).cancel(id.hashCode());
             return;
         }
@@ -171,6 +178,7 @@ public class Reminders extends BroadcastReceiver {
                 try {
                     String id = i.getStringExtra("id");
                     if (id == null) id = "alarm";
+                    AlarmService.stop(c, id);
                     c.getSystemService(NotificationManager.class).cancel(id.hashCode());
                     long at = System.currentTimeMillis() + 600000L;
                     JSONArray a = arr(c, "snooze");
