@@ -83,9 +83,19 @@ public class MainActivity extends Activity {
 
     synchronized String take() { String t = pending; pending = null; return t; }
 
+    private void handleAlarmIntent(Intent i) {
+        if (i == null) return;
+        String stopId = i.getStringExtra("alarm_stop");
+        if (stopId != null) {
+            i.removeExtra("alarm_stop");
+            AlarmService.stop(this, stopId);
+        }
+    }
+
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        handleAlarmIntent(i);
         receive(i);
     }
 
@@ -119,6 +129,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this), "Droid");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        handleAlarmIntent(getIntent());
         receive(getIntent());
     }
 
@@ -201,6 +212,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void testNotify(String t, String b) { Reminders.show(context.getApplicationContext(), "test", t, b); }
+
+        @JavascriptInterface
+        public int alarmVol() {
+            android.media.AudioManager am = (android.media.AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            return am == null ? -1 : am.getStreamVolume(android.media.AudioManager.STREAM_ALARM);
+        }
 
         @JavascriptInterface
         public boolean copy(String text) {
