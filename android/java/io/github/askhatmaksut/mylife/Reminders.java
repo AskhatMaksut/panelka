@@ -10,15 +10,22 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Icon;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.Iterator;
 
-/** Напоминания о делах из графика. Работают и при закрытом приложении. */
+/** Будильники и напоминания о делах и занятом времени. Работают и при закрытом приложении. */
 public class Reminders extends BroadcastReceiver {
-    static final String FIRE = "io.github.askhatmaksut.mylife.FIRE", SNOOZE = "io.github.askhatmaksut.mylife.SNOOZE", CH = "remind";
-    static final long LATE = 15 * 60000L;
+    static final String FIRE = "io.github.askhatmaksut.mylife.FIRE",
+            SNOOZE = "io.github.askhatmaksut.mylife.SNOOZE",
+            STOP = "io.github.askhatmaksut.mylife.STOP",
+            CH = "alarm_v2",
+            OLD_CH = "remind";
+    static final long LATE = 30 * 60000L;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("remind", Context.MODE_PRIVATE); }
     static JSONArray arr(Context c, String k) { try { return new JSONArray(prefs(c).getString(k, "[]")); } catch (Exception e) { return new JSONArray(); } }
@@ -81,6 +88,12 @@ public class Reminders extends BroadcastReceiver {
         } catch (Exception e) { }
     }
 
+    static boolean exactAllowed(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        return am == null || am.canScheduleExactAlarms();
+    }
+
     static synchronized void arm(Context c) {
         long next = Long.MAX_VALUE;
         for (String name : new String[]{"list", "snooze"}) {
@@ -92,26 +105,49 @@ public class Reminders extends BroadcastReceiver {
         am.cancel(pi);
         if (next == Long.MAX_VALUE) return;
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi); return; }
+            if (exactAllowed(c)) {
+                PendingIntent show = PendingIntent.getActivity(c, 0,
+                    new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(next, show), pi);
+                return;
+            }
         } catch (SecurityException e) { }
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
     }
 
     static void show(Context c, String id, String t, String b) {
+        if (id == null) id = "alarm";
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        NotificationChannel ch = new NotificationChannel(CH, "Напоминания", NotificationManager.IMPORTANCE_HIGH);
+        try { m.deleteNotificationChannel(OLD_CH); } catch (Exception e) { }
+        Uri ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (ring == null) ring = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        AudioAttributes aa = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        NotificationChannel ch = new NotificationChannel(CH, "Будильник и напоминания", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("Звуковой сигнал, когда время дела истекло или начинается занятое время");
         ch.enableVibration(true);
+        ch.setVibrationPattern(new long[]{0, 600, 300, 600, 300, 600});
+        ch.setSound(ring, aa);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         m.createNotificationChannel(ch);
         int n = id.hashCode();
         int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent open = PendingIntent.getActivity(c, n, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl);
+        PendingIntent open = PendingIntent.getActivity(c, n, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), fl);
         PendingIntent later = PendingIntent.getBroadcast(c, n, new Intent(c, Reminders.class).setAction(SNOOZE).putExtra("id", id).putExtra("t", t).putExtra("b", b), fl);
+        PendingIntent stop = PendingIntent.getBroadcast(c, n, new Intent(c, Reminders.class).setAction(STOP).putExtra("id", id), fl);
         Notification.Builder nb = new Notification.Builder(c, CH)
             .setSmallIcon(R.drawable.bell).setColor(0xFF5A2FD0)
             .setContentTitle(t).setContentText(b).setStyle(new Notification.BigTextStyle().bigText(b))
-            .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(open)
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.bell), "Через 10 мин", later).build());
-        try { m.notify(n, nb.build()); } catch (RuntimeException e) { }
+            .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setAutoCancel(true).setContentIntent(open)
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.bell), "Через 10 мин", later).build())
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.bell), "Стоп", stop).build());
+        Notification note = nb.build();
+        note.flags |= Notification.FLAG_INSISTENT;
+        try { m.notify(n, note); } catch (RuntimeException e) { }
     }
 
     static synchronized void drop(Context c, String id) {
@@ -124,10 +160,17 @@ public class Reminders extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
-        if (SNOOZE.equals(i.getAction())) {
+        String act = i == null ? null : i.getAction();
+        if (STOP.equals(act)) {
+            String id = i.getStringExtra("id");
+            if (id != null) c.getSystemService(NotificationManager.class).cancel(id.hashCode());
+            return;
+        }
+        if (SNOOZE.equals(act)) {
             synchronized (Reminders.class) {
                 try {
                     String id = i.getStringExtra("id");
+                    if (id == null) id = "alarm";
                     c.getSystemService(NotificationManager.class).cancel(id.hashCode());
                     long at = System.currentTimeMillis() + 600000L;
                     JSONArray a = arr(c, "snooze");

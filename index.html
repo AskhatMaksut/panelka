@@ -302,67 +302,86 @@ function schSheet(){const s=S();
  <div class="lab"><span>Приоритеты</span>${chips('np',[[0,'Включены'],[1,'Без приоритетов']],s.np?1:0)}<p class="note">Без приоритетов дела идут в том порядке, в каком ты их добавил, и сами местами не меняются. График только сдвигается по времени.</p></div>
  ${hrsIn(!!ovOn())}
  <div class="lab"><span>Занятое время каждый день: что, во сколько, минут</span><div id="rrs" class="list">${s.rt.map(rr).join('')}</div><button type="button" class="link" id="rAdd">+ Добавить (работа, учёба, отдых…)</button></div>
+ <label class="tgl" for="rtNt"><input type="checkbox" role="switch" id="rtNt" ${ntCfg().on&&ntCfg().rt?'checked':''}>Будильник на занятое время каждый день</label>
+ <label class="tgl" for="rtEnd"><input type="checkbox" role="switch" id="rtEnd" ${ntCfg().rtEnd?'checked':''}>Сигнал и в конце занятого времени</label>
  <p class="note">Дела идут подряд по приоритету, после каждого свой перерыв. Если дело не начато вовремя, весь график каждую минуту сдвигается вперёд. Нажми «Начать», чтобы дело осталось на месте. Когда проходит всё отведённое время, дело встаёт после следующего и уступает ему приоритет. Перерыв остаётся у своего дела. Если времени мало, в графике остаются дела с более высоким приоритетом. Невыполненные разовые дела на завтра не переносятся.</p>
  <button class="btn cut" style="--c:#5a2fd0">${s.on?'Составить заново':'Включить график'}</button>${s.on?'<button type="button" class="link" id="sOff">Выключить график</button>':''}`,f=>{
   const a=toM(f.fA.value),b=toM(f.fB.value);if(!(b-a>=60)){toast('День должен длиться хотя бы час');return}
   const rt=[...f.querySelectorAll('.rr')].map(r=>{const[t,h,m]=[...r.children].map(i=>i.value);return{t:t.trim()||'Занято',s:toM(h),m:clamp(Math.round(num(m))||30,5,720)}}).filter(r=>isFinite(r.s));
+  const rtNtOn=f.rtNt.checked,rtEndOn=f.rtEnd.checked;
   setNP(+val(f,'np'));
-  hrsSet(f,a,b);Object.assign(s,{on:1,rt,tmr:+val(f,'sd')?nextD(today()):''});if(s.tmr)for(const p of P.plans)if(!p.daily&&!isRun(p)&&curD(p)===today())setDay(p,s.tmr);delete s.hold;clearDue();view='';close_();Sound.play('done');save(true)});
+  hrsSet(f,a,b);Object.assign(s,{on:1,rt,tmr:+val(f,'sd')?nextD(today()):''});if(s.tmr)for(const p of P.plans)if(!p.daily&&!isRun(p)&&curD(p)===today())setDay(p,s.tmr);
+  if(rtNtOn&&!ntCfg().on){ntSet({rt:1,rtEnd:rtEndOn});ntEnable()}else ntSet({rt:rtNtOn,rtEnd:rtEndOn});
+  delete s.hold;clearDue();view='';close_();Sound.play('done');save(true)});
  hrsBind(f);
+ f.rtEnd.onchange=()=>{if(f.rtEnd.checked)f.rtNt.checked=true};
  f.addEventListener('click',e=>{if(e.target.id==='rAdd')$('rrs').insertAdjacentHTML('beforeend',rr({t:'',s:600,m:60}));if(e.target.dataset.rx)e.target.parentNode.remove()});
  const o=f.querySelector('#sOff');if(o)o.onclick=()=>{s.on=0;stopRun();s.slots=[];close_();save()}}
 // Напоминания: в приложении Android их показывает система, в браузере сама страница
 const NT=window.Droid&&Droid.remind?Droid:null,LEADS=[0,5,10,15,30,60];
 const leadName=v=>+v?`За ${dur(+v)}`:'В начале';
-const ntCfg=()=>{const c=S().nt;return{on:!!c?.on,lead:LEADS.includes(+c?.lead)?+c.lead:5,end:c?.end!==0,set:!!c}};
+const ntCfg=()=>{const c=S().nt;return{on:!!c?.on,lead:LEADS.includes(+c?.lead)?+c.lead:5,end:c?.end!==0,rt:c?.rt!==0,rtEnd:!!c?.rtEnd,set:!!c}};
 const ntLead=p=>p.nt==null?ntCfg().lead:+p.nt;
 const ntSel=(id,v)=>{const c=ntCfg();return`<label for="${id}">Напоминание<select id="${id}">${[['',c.on?`Как обычно: ${leadName(c.lead).toLowerCase()}`:'Как обычно'],...LEADS.map(n=>[n,leadName(n)]),[-1,'Не напоминать']].map(([k,n])=>`<option value="${k}" ${String(k)===String(v??'')?'selected':''}>${n}</option>`).join('')}</select></label>`};
 const tsOf=(d,m)=>{const x=new Date(d+'T00:00');x.setHours(0,m,0,0);return x.getTime()};
 function ntList(){const s=S(),c=ntCfg(),now=Date.now(),out=[];if(!c.on)return out;
- // Только будильник на завершение уже начатого дела (не на время начала)
+ // Будильник на завершение уже начатого дела (не на время начала дела)
  const r=s.run&&byId(s.run.id);
- if(r&&c.end&&ntLead(r)>=0){const at=s.run.at+len(r)*6e4;if(at>now-6e5)out.push({k:`${r.id}:end:${s.run.at}`,id:r.id,at,t:`Время вышло: ${r.t}`,b:`Прошло ${dur(len(r))}. Заверши дело, чтобы засчитать его.`})}
+ if(r&&c.end&&ntLead(r)>=0){const at=s.run.at+len(r)*6e4;if(at>now-6e5)out.push({k:`${r.id}:end:${s.run.at}:${len(r)}`,id:r.id,at,t:`Время вышло: ${r.t}`,b:`Прошло ${dur(len(r))}. Заверши дело, чтобы засчитать его.`})}
+ // Будильник на занятое время каждый день в распорядке дня (на неделю вперёд)
+ if(s.on&&c.rt&&Array.isArray(s.rt)){let d=today();
+  for(let i=0;i<7;i++,d=nextD(d)){
+   for(const rt of s.rt){
+    if(!(rt.m>0&&isFinite(rt.s)&&rt.s>=0&&rt.s<1440))continue;
+    const at=tsOf(d,rt.s),endM=rt.s+rt.m,endStr=endM>=1440?'24:00':hm(endM);
+    if(at>now-6e5)out.push({k:`rt:${d}:${rt.s}:${rt.m}:${rt.t}`,id:`rt:${rt.s}:${rt.t}`,at,t:`Занятое время: ${rt.t}`,b:`${hm(rt.s)}–${endStr} (${dur(rt.m)})`});
+    if(c.rtEnd){const atE=at+rt.m*6e4;if(atE>now-6e5)out.push({k:`rte:${d}:${rt.s}:${rt.m}:${rt.t}`,id:`rte:${rt.s}:${rt.t}`,at:atE,t:`Закончилось: ${rt.t}`,b:`${hm(rt.s)}–${endStr} (${dur(rt.m)})`})}
+   }
+  }
+ }
  return out.sort((a,b)=>a.at-b.at).slice(0,200)}
 let ntSent='',ntQ=[],ntWait=false;
 const webNt=()=>!NT&&!window.Droid&&'Notification' in window;
 const ntOk=()=>NT?!!NT.canNotify():webNt()?Notification.permission==='granted':true;
 function ntSync(){if(!P)return;ntWas=ntOk();const c=ntCfg();ntQ=ntList();if(!NT)return;const j=JSON.stringify(ntQ)+(c.on?'1':'0');if(j===ntSent)return;ntSent=j;try{NT.remind(JSON.stringify(ntQ),c.on)}catch(e){}}
 const ntDrop=id=>{try{NT?.unremind(id)}catch(e){}const b=$('ntB');if(b&&b.dataset.id===id)b.remove()};
-function ntSet(o){const c={...ntCfg(),...o};S().nt={on:c.on?1:0,lead:c.lead,end:c.end?1:0};put('profile');ntSync()}
-function ntEnable(){ntSet({on:1});if(ntOk()){toast('Напоминания включены');return}
+function ntSet(o){const c={...ntCfg(),...o};S().nt={on:c.on?1:0,lead:c.lead,end:c.end?1:0,rt:c.rt?1:0,rtEnd:c.rtEnd?1:0};put('profile');ntSync()}
+function ntEnable(){ntSet({on:1});if(ntOk()){toast('Будильники включены');return}
  ntWait=true;if(NT)NT.askNotify();else Promise.resolve(Notification.requestPermission()).then(ntBack,ntBack)}
 let ntWas=null;
-function ntBack(r){if(!P||$('app').hidden)return;if(NT&&r!==1&&ntOk()===ntWas)return;ntWas=ntOk();if(ntWait){ntWait=false;toast(ntOk()?'Напоминания включены':NT?'Уведомления запрещены в настройках телефона':'Напоминания будут только внутри страницы')}
+function ntBack(r){if(!P||$('app').hidden)return;if(NT&&r!==1&&ntOk()===ntWas)return;ntWas=ntOk();if(ntWait){ntWait=false;toast(ntOk()?'Будильники включены':NT?'Уведомления запрещены в настройках телефона':'Напоминания будут только внутри страницы')}
  ntSent='';ntSync();if($('ntF'))ntSheet();if(tab==='do'&&!document.activeElement?.closest('#pf'))render0()}
 window.ntBack=ntBack;
 const ntApply=(p,v)=>{if(v===''||v==null){delete p.nt;return}p.nt=+v;if(p.nt>=0&&!ntCfg().on)ntEnable()};
 function ntBanner(o){$('ntB')?.remove();const b=document.createElement('div');b.id='ntB';b.dataset.id=o.id;b.setAttribute('role','alert');
  b.innerHTML=`<div><b>🔔 ${esc(o.t)}</b><small>${esc(o.b)}</small></div><button type="button" aria-label="Закрыть">✕</button>`;
- b.onclick=e=>{b.remove();if(!e.target.closest('button')&&byId(o.id)&&$('back').hidden){tab='do';view='';render();planSheet(o.id)}};
- document.body.append(b);setTimeout(()=>b.remove(),20000);Sound.play('level')}
+ b.onclick=e=>{b.remove();ntDrop(o.id);if(!e.target.closest('button')&&byId(o.id)&&$('back').hidden){tab='do';view='';render();planSheet(o.id)}};
+ document.body.append(b);setTimeout(()=>b.remove(),20000);if(!NT)Sound.play('level')}
 function ntShow(o){if(NT){NT.testNotify(o.t,o.b);return}
  if(webNt()&&Notification.permission==='granted'){const op={body:o.b,tag:o.id,icon:'icons/192.png'};
   (navigator.serviceWorker?navigator.serviceWorker.getRegistration():Promise.resolve()).then(r=>{if(r)return r.showNotification(o.t,op);const n=new Notification(o.t,op);n.onclick=()=>{focus();n.close()}}).catch(()=>{})}
  if(!document.hidden)ntBanner(o)}
-function ntTick(){if(NT||!P||!ntQ.length)return;const now=Date.now();let seen;try{seen=JSON.parse(localStorage.getItem('my-life-nt'))||{}}catch(e){seen={}}
+function ntTick(){if(!P||!ntQ.length)return;const now=Date.now();let seen;try{seen=JSON.parse(localStorage.getItem('my-life-nt'))||{}}catch(e){seen={}}
  let ch=false;for(const k in seen)if(now-seen[k]>3*864e5){delete seen[k];ch=true}
- for(const o of ntQ)if(o.at<=now&&now-o.at<12e4&&!seen[o.k]){seen[o.k]=now;ch=true;ntShow(o)}
+ for(const o of ntQ)if(o.at<=now&&now-o.at<12e4&&!seen[o.k]){seen[o.k]=now;ch=true;NT?(!document.hidden&&ntBanner(o)):ntShow(o)}
  if(ch)try{localStorage.setItem('my-life-nt',JSON.stringify(seen))}catch(e){}}
 setInterval(ntTick,5000);
 function ntSheet(){const c=ntCfg(),nx=ntList().find(o=>o.at>Date.now()),bad=c.on&&!ntOk();
- const f=sheet('Напоминания',`<label class="tgl" id="ntF" for="ntOn"><input type="checkbox" role="switch" id="ntOn" ${c.on?'checked':''}>Напоминать о делах</label>
+ const f=sheet('Будильник и напоминания',`<label class="tgl" id="ntF" for="ntOn"><input type="checkbox" role="switch" id="ntOn" ${c.on?'checked':''}>Включить будильники</label>
  ${bad?`<p class="chg">${NT?'Телефон запретил уведомления для приложения.':'Браузер не разрешил уведомления, напоминания видны только на странице.'}</p>${NT?'<button type="button" class="btn cut" style="--c:#1f7fa8" id="ntAsk">Разрешить уведомления</button>':''}`:''}
- <div class="lab"><span>Когда напоминать</span>${chips('lead',LEADS.map(n=>[n,leadName(n)]),c.lead)}</div>
- <label class="tgl" for="ntEnd"><input type="checkbox" role="switch" id="ntEnd" ${c.end?'checked':''}>Сообщать, когда время начатого дела вышло</label>
- <p class="note">${NT?'Уведомления приходят, даже когда приложение закрыто.':'В браузере напоминания приходят, только пока страница открыта.'} Для отдельного дела время можно поменять в его настройках.</p>
- ${c.on?`<p>${nx?`Ближайшее: <b>${esc(nx.t)}</b>, ${dName(dkey(nx.at)).toLowerCase()} в ${hm(minOf(nx.at))}`:'Ближайших напоминаний нет.'}</p><button type="button" class="btn cut" style="--c:#5a2fd0" id="ntT">Проверить уведомление</button>`:''}
+ <label class="tgl" for="ntEnd"><input type="checkbox" role="switch" id="ntEnd" ${c.end?'checked':''}>Будильник, когда время начатого дела вышло</label>
+ <label class="tgl" for="ntRt"><input type="checkbox" role="switch" id="ntRt" ${c.rt?'checked':''}>Будильник на занятое время каждый день</label>
+ <label class="tgl" for="ntRtE"><input type="checkbox" role="switch" id="ntRtE" ${c.rtEnd?'checked':''}>Сигнал и в конце занятого времени</label>
+ <p class="note">${NT?'Будильник звонит и вибрирует, даже когда приложение закрыто или экран выключен. Чтобы остановить сигнал, нажми «Стоп» в уведомлении или открой его.':'В браузере напоминания приходят, только пока страница открыта.'} Для отдельного дела будильник можно выключить в его настройках.</p>
+ ${c.on?`<p>${nx?`Ближайшее: <b>${esc(nx.t)}</b>, ${dName(dkey(nx.at)).toLowerCase()} в ${hm(minOf(nx.at))}`:'Ближайших будильников нет.'}</p><button type="button" class="btn cut" style="--c:#5a2fd0" id="ntT">Проверить будильник</button>`:''}
  <button class="btn cut" style="--c:#2f7d1f">Готово</button>`,()=>{close_();render()});
  f.ntOn.onchange=()=>{if(f.ntOn.checked)ntEnable();else ntSet({on:0});render0();ntSheet()};
  f.ntEnd.onchange=()=>{ntSet({end:f.ntEnd.checked});ntSheet()};
- f.addEventListener('chip',e=>{ntSet({lead:+e.detail});ntSheet()});
+ f.ntRt.onchange=()=>{ntSet({rt:f.ntRt.checked});ntSheet()};
+ f.ntRtE.onchange=()=>{ntSet({rtEnd:f.ntRtE.checked,...(f.ntRtE.checked?{rt:1}:{})});ntSheet()};
  if($('ntAsk'))$('ntAsk').onclick=()=>{ntWait=true;NT.askNotify()};
- if($('ntT'))$('ntT').onclick=()=>ntShow({id:'test',t:'Пора начать: проверка',b:'Так будут выглядеть напоминания'})}
-const ntPromo=()=>ntCfg().set?'':'<div class="card nx" style="--c:#5a2fd0;margin-bottom:8px"><div><b>🔔 Напоминать о делах?</b><br><small>Уведомление придёт за 5 минут до начала.</small></div><div class="acts"><button type="button" class="btn cut" style="--c:#5a2fd0" data-nt="on">Включить</button><button type="button" class="btn cut" style="--c:#6b5f70" data-nt="off">Не надо</button></div></div>';
+ if($('ntT'))$('ntT').onclick=()=>ntShow({id:'test',t:'Будильник: проверка',b:'Так будет звонить будильник при истечении дела и в занятое время'})}
+const ntPromo=()=>ntCfg().set?'':'<div class="card nx" style="--c:#5a2fd0;margin-bottom:8px"><div><b>🔔 Включить будильники?</b><br><small>Сигнал сработает, когда время дела истечёт, и на занятое время каждый день.</small></div><div class="acts"><button type="button" class="btn cut" style="--c:#5a2fd0" data-nt="on">Включить</button><button type="button" class="btn cut" style="--c:#6b5f70" data-nt="off">Не надо</button></div></div>';
 const st3=document.createElement('style');
 st3.textContent='#ntB{position:fixed;z-index:6;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;gap:8px;align-items:center;background:#fff;border:4px solid var(--vi);box-shadow:0 6px 0 rgba(0,0,0,.25);padding:10px 6px 10px 12px;cursor:pointer}#ntB div{flex:1}#ntB small{display:block;color:var(--dim)}#ntB button{background:none;width:44px;flex:none}';
 document.head.append(st3);
