@@ -319,19 +319,9 @@ const ntLead=p=>p.nt==null?ntCfg().lead:+p.nt;
 const ntSel=(id,v)=>{const c=ntCfg();return`<label for="${id}">Напоминание<select id="${id}">${[['',c.on?`Как обычно: ${leadName(c.lead).toLowerCase()}`:'Как обычно'],...LEADS.map(n=>[n,leadName(n)]),[-1,'Не напоминать']].map(([k,n])=>`<option value="${k}" ${String(k)===String(v??'')?'selected':''}>${n}</option>`).join('')}</select></label>`};
 const tsOf=(d,m)=>{const x=new Date(d+'T00:00');x.setHours(0,m,0,0);return x.getTime()};
 function ntList(){const s=S(),c=ntCfg(),now=Date.now(),out=[];if(!c.on)return out;
- const add=(p,d,a,e)=>{const l=ntLead(p);if(l<0)return;const st=tsOf(d,a);let at=st-l*6e4;
-  const k=`${p.id}:${d}`,o=d===today()&&dueOf(p);
-  if(o){const s0=tsOf(d,o.s);if(s0-l*6e4<=now&&s0<now-6e5)return}
-  if(l&&at<now-6e4&&st>now&&!ntQ.some(o=>o.k===k&&o.at===at))at=st;
-  if(at<now-6e5)return;const pre=Math.round((st-at)/6e4),ac=actP(p);
-  out.push({k,id:p.id,at,t:pre?`Через ${dur(pre)}: ${p.t}`:`Пора начать: ${p.t}`,b:`${hm(a)}–${hm(e)}${fix(p)?'':` · ${PV(p)[0]} приоритет`}${ac&&ac.n!==p.t?' · '+ac.n:''}`})};
+ // Только будильник на завершение уже начатого дела (не на время начала)
  const r=s.run&&byId(s.run.id);
  if(r&&c.end&&ntLead(r)>=0){const at=s.run.at+len(r)*6e4;if(at>now-6e5)out.push({k:`${r.id}:end:${s.run.at}`,id:r.id,at,t:`Время вышло: ${r.t}`,b:`Прошло ${dur(len(r))}. Заверши дело, чтобы засчитать его.`})}
- if(s.on){for(const x of order()){const p=byId(x.id);if(p&&!isRun(p))add(p,x.d,x.s,x.e)}
-  // Ежедневные дела на неделю вперёд, даже если приложение не открывали
-  const dl=ordP(P.plans.filter(p=>p.daily),p=>p.p0||pri(p));let d=today();
-  if(dl.length)for(let i=0;i<7;i++){d=nextD(d);const occ=[...rtOn(),...s.slots.filter(x=>x.d===d).map(x=>({s:x.s,e:x.e+(byId(x.id)?brk(byId(x.id)):0)}))];let t=s.from;
-   for(const p of dl){if(curD(p)>=d)continue;const a=free(occ,t,len(p));if(a+len(p)>s.to)continue;add(p,d,a,a+len(p));t=a+len(p)+brk(p)}}}
  return out.sort((a,b)=>a.at-b.at).slice(0,200)}
 let ntSent='',ntQ=[],ntWait=false;
 const webNt=()=>!NT&&!window.Droid&&'Notification' in window;
